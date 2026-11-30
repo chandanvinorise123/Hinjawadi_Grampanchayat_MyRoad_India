@@ -454,6 +454,9 @@ body .pac-container {
 }
 
 .report-page .report-leaflet-map {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
   width: 100%;
   height: 300px;
   background: #e9eef5;

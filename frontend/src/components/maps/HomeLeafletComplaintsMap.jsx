@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { divIcon, geoJSON, latLngBounds } from "leaflet";
 import {
   GeoJSON,
@@ -177,6 +178,7 @@ const LeafletMapControls = ({
   onResetFilters,
   isFullscreen,
   onFullscreenChange,
+  showPinIndicators = false,
 }) => {
   const map = useMap();
   const [isViewMenuOpen, setIsViewMenuOpen] = useState(false);
@@ -187,6 +189,12 @@ const LeafletMapControls = ({
     statusFilter !== "all" ||
     categoryFilter !== "all" ||
     priorityFilter !== "all";
+  const pinIndicators = [
+    { type: "all", status: "all", label: "admin_dashboard.map_pin_all" },
+    { type: "open", status: "open", label: "home.mapStatusNew" },
+    { type: "assigned", status: "assigned", label: "home.mapStatusAssigned" },
+    { type: "resolved", status: "resolved", label: "home.mapStatusResolved" },
+  ];
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -401,7 +409,7 @@ const LeafletMapControls = ({
           </div>
         </div>
       </div>
-      <div className="leaflet-top leaflet-right home-leaflet-map-controls">
+      <div className={`leaflet-top leaflet-right home-leaflet-map-controls${showPinIndicators ? " admin-map-right-controls" : ""}`}>
         <div className="leaflet-control">
           <button
             className="home-leaflet-fullscreen-button"
@@ -413,6 +421,34 @@ const LeafletMapControls = ({
             {isFullscreen ? "×" : "⛶"}
           </button>
         </div>
+        {showPinIndicators && (
+          <div
+            className="leaflet-control admin-map-pin-indicators home-map-pin-indicators"
+            role="group"
+            aria-label={translate("home.mapStatus")}
+          >
+            {pinIndicators.map((indicator) => (
+              <button
+                type="button"
+                className={`admin-map-pin-indicator home-map-pin-indicator ${statusFilter === indicator.status ? "is-active" : ""}`}
+                key={indicator.type}
+                aria-pressed={statusFilter === indicator.status}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onStatusFilterChange(
+                    statusFilter === indicator.status ? "all" : indicator.status
+                  );
+                }}
+              >
+                <span
+                  className={`admin-map-pin-indicator-icon ${indicator.type}`}
+                  aria-hidden="true"
+                />
+                <span>{translate(indicator.label)}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {isHeatmap && (
         <div className="leaflet-bottom leaflet-left home-leaflet-heatmap-legend">
@@ -438,7 +474,6 @@ const HomeComplaintMarker = ({
   translate,
   isFullscreen,
   popupExpanded,
-  selectedComplaintId,
   onSelectComplaint,
   onCloseComplaint,
   pinType,
@@ -447,20 +482,7 @@ const HomeComplaintMarker = ({
 }) => {
   const markerRef = useRef(null);
   const complaintId = String(complaint.id || complaint._id || "");
-
-  useEffect(() => {
-    if (
-      (popupExpanded || isFullscreen) &&
-      selectedComplaintId &&
-      selectedComplaintId === complaintId
-    ) {
-      const timeout = window.setTimeout(
-        () => markerRef.current?.openPopup(),
-        isFullscreen && !popupExpanded ? 350 : 0
-      );
-      return () => window.clearTimeout(timeout);
-    }
-  }, [complaintId, isFullscreen, popupExpanded, selectedComplaintId]);
+  const isFullView = popupExpanded || isFullscreen;
 
   return (
     <Marker
@@ -472,28 +494,88 @@ const HomeComplaintMarker = ({
         click: () => onSelectComplaint(complaintId),
       }}
     >
-      <Popup
-        maxWidth={900}
-        minWidth={320}
-        className={`home-map-popup${largePopup ? " dashboard-map-popup" : ""}${
-          popupExpanded || isFullscreen ? " home-map-popup-expanded" : ""
+      {!isFullView && (
+        <Popup
+          closeButton={false}
+          maxWidth={900}
+          minWidth={320}
+          className={`home-map-popup${largePopup ? " dashboard-map-popup" : ""}${
+            popupExpanded || isFullscreen ? " home-map-popup-expanded" : ""
+          }`}
+        >
+          <HomeComplaintPopup
+            clientId={clientId}
+            complaint={complaint}
+            onClose={() => {
+              onCloseComplaint(complaintId);
+              markerRef.current?.closePopup();
+            }}
+            translate={translate}
+            isMapFullscreen={popupExpanded || isFullscreen}
+            pinTypeOverride={pinType}
+            largePopup={largePopup}
+            renderPopupActions={renderPopupActions}
+          />
+        </Popup>
+      )}
+    </Marker>
+  );
+};
+
+const HomeMapComplaintOverlay = ({
+  clientId,
+  complaint,
+  onClose,
+  translate,
+  isFullscreen,
+  overlayWithinMap = false,
+}) => {
+  const map = useMap();
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    if (!overlayWithinMap) document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      if (!overlayWithinMap) document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [onClose, overlayWithinMap]);
+
+  return createPortal(
+    <div
+      className={`home-map-complaint-overlay${overlayWithinMap ? " map-dashboard-complaint-overlay" : ""}${isFullscreen ? " is-fullscreen" : ""}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+        event.stopPropagation();
+      }}
+      onTouchStart={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <div
+        className={`home-map-complaint-dialog${overlayWithinMap ? " map-dashboard-complaint-dialog" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${translate("home.mapComplaintLabel")} ${
+          complaint.complaintNumber || ""
         }`}
       >
         <HomeComplaintPopup
           clientId={clientId}
           complaint={complaint}
-          onClose={() => {
-            onCloseComplaint(complaintId);
-            markerRef.current?.closePopup();
-          }}
+          onClose={onClose}
           translate={translate}
-          isMapFullscreen={popupExpanded || isFullscreen}
-          pinTypeOverride={pinType}
-          largePopup={largePopup}
-          renderPopupActions={renderPopupActions}
+          isMapFullscreen
         />
-      </Popup>
-    </Marker>
+      </div>
+    </div>,
+    isFullscreen || overlayWithinMap ? map.getContainer() : document.body
   );
 };
 
@@ -520,7 +602,9 @@ const HomeLeafletComplaintsMap = ({
   fitBoundaryOnly = false,
   fullscreenFitBoundaryOnly = false,
   popupExpanded = false,
+  overlayWithinMap = false,
   showZoomControl = true,
+  showPinIndicators = false,
   persistSelectedComplaint = true,
   selectedComplaintId = null,
   onMapClick,
@@ -546,13 +630,33 @@ const HomeLeafletComplaintsMap = ({
   const [isSatellite, setIsSatellite] = useState(false);
   const [isHeatmap, setIsHeatmap] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [highlightedComplaintId, setHighlightedComplaintId] = useState(null);
+  const highlightedPinTimeoutRef = useRef(null);
   const [internalActiveComplaintId, setInternalActiveComplaintId] =
     useState(selectedComplaintId);
   const activeComplaintId = onComplaintSelect
     ? selectedComplaintId
     : internalActiveComplaintId;
+  const isFullView = popupExpanded || isFullscreen;
+  const activeComplaint = isFullView
+    ? complaints.find(
+        (complaint) =>
+          String(complaint.id || complaint._id) === String(activeComplaintId)
+      )
+    : null;
+
+  useEffect(() => () => {
+    if (highlightedPinTimeoutRef.current !== null) {
+      window.clearTimeout(highlightedPinTimeoutRef.current);
+    }
+  }, []);
 
   const handleSelectComplaint = (complaintId) => {
+    if (highlightedPinTimeoutRef.current !== null) {
+      window.clearTimeout(highlightedPinTimeoutRef.current);
+      highlightedPinTimeoutRef.current = null;
+    }
+    setHighlightedComplaintId(null);
     if (!onComplaintSelect) setInternalActiveComplaintId(complaintId);
     onComplaintSelect?.(
       visibleComplaints.find((complaint) =>
@@ -568,6 +672,16 @@ const HomeLeafletComplaintsMap = ({
     }
   };
   const handleCloseComplaint = (complaintId) => {
+    if (highlightedPinTimeoutRef.current !== null) {
+      window.clearTimeout(highlightedPinTimeoutRef.current);
+    }
+    setHighlightedComplaintId(complaintId);
+    highlightedPinTimeoutRef.current = window.setTimeout(() => {
+      setHighlightedComplaintId((currentId) =>
+        currentId === complaintId ? null : currentId
+      );
+      highlightedPinTimeoutRef.current = null;
+    }, 2800);
     if (!onComplaintSelect) {
       setInternalActiveComplaintId((activeId) =>
         activeId === complaintId ? null : activeId
@@ -665,8 +779,10 @@ const HomeLeafletComplaintsMap = ({
               isComplaintAwaitingVerification(complaint)
             ? "verification"
             : getHomeComplaintMapPinType(complaint);
+        const isHighlighted =
+          String(complaint.id || complaint._id) === highlightedComplaintId;
         const markerIcon = divIcon({
-          className: "scm-marker",
+          className: `scm-marker${isHighlighted ? " home-map-marker-highlighted" : ""}`,
           html: getComplaintMapMarkerSvg(
             complaint,
             pinType,
@@ -688,7 +804,6 @@ const HomeLeafletComplaintsMap = ({
             translate={translate}
             isFullscreen={isFullscreen}
             popupExpanded={popupExpanded}
-            selectedComplaintId={activeComplaintId}
             onSelectComplaint={handleSelectComplaint}
             onCloseComplaint={handleCloseComplaint}
             pinType={pinType}
@@ -724,7 +839,22 @@ const HomeLeafletComplaintsMap = ({
         onResetFilters={onResetFilters}
         isFullscreen={isFullscreen}
         onFullscreenChange={setIsFullscreen}
+        showPinIndicators={showPinIndicators}
       />
+      {activeComplaint && (
+        <HomeMapComplaintOverlay
+          clientId={clientId}
+          complaint={activeComplaint}
+          onClose={() =>
+            handleCloseComplaint(
+              String(activeComplaint.id || activeComplaint._id)
+            )
+          }
+          translate={translate}
+          isFullscreen={isFullscreen}
+          overlayWithinMap={overlayWithinMap}
+        />
+      )}
     </MapContainer>
   );
 };

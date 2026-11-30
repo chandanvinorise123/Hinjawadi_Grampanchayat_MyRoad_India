@@ -2,7 +2,7 @@
 /* =========================================
    MYROAD INDIA - NAVBAR RESPONSIVE CSS
    Desktop styles remain mostly unchanged
-   Mobile breakpoint: 600px
+   Mobile navigation breakpoint: 1024px
 ========================================= */
 
 /* Keep elements sized predictably */
@@ -23,9 +23,9 @@
    TABLET AND MOBILE
 ========================================= */
 
-@media screen and (max-width: 600px) {
+@media screen and (max-width: 1024px) {
 
-  /* Hide the entire top bar on mobile:
+  /* Hide the legacy top bar on mobile:
      India flag, screen reader, font controls,
      Hindi and Marathi buttons */
   .topbar {
@@ -396,10 +396,10 @@
 
 /* ============================================================
    MOBILE NAVBAR — CENTER BRAND TITLE AND TAGLINE
-   Applies to screens up to 600px
+   Applies to screens up to 1024px
    ============================================================ */
 
-@media screen and (max-width: 600px) {
+@media screen and (max-width: 1024px) {
   .brand-text {
     display: flex;
     flex-direction: column;

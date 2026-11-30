@@ -640,6 +640,19 @@ const ReportIssue = () => {
     alert(`${t("report.photoRejected")}: ${reason}`);
   };
 
+  const handlePhotosUpdate = useCallback((photos) => {
+    setVerifiedPhotosData(photos);
+    setSelectedPhotos(
+      photos
+        .filter((photo) => photo.file)
+        .map((photo) => ({
+          file: photo.file,
+          preview: photo.preview,
+          name: photo.name,
+        }))
+    );
+  }, []);
+
   // Submit report.
   const handleSubmitReport = async (event) => {
     event.preventDefault();
@@ -1032,18 +1045,7 @@ const ReportIssue = () => {
                         ? { lat: liveLocation.lat, lng: liveLocation.lng }
                         : null
                   }
-                  onPhotosUpdate={(photos) => {
-                    setVerifiedPhotosData(photos);
-                    setSelectedPhotos(
-                      photos
-                        .filter((photo) => photo.file)
-                        .map((photo) => ({
-                          file: photo.file,
-                          preview: photo.preview,
-                          name: photo.name,
-                        }))
-                    );
-                  }}
+                  onPhotosUpdate={handlePhotosUpdate}
                   onLocationUpdate={setCapturedLocation}
                 />
               </div>
@@ -1087,28 +1089,11 @@ const ReportIssue = () => {
               <button
                 className="primary-btn"
                 type="button"
-                onClick={() => {
-                  let user = null;
-                  try {
-                    user = JSON.parse(localStorage.getItem("user") || "null");
-                  } catch (error) {
-                    console.error("Unable to parse user:", error);
-                  }
-
-                  if (String(user?.role || "").toLowerCase() === "citizen") {
-                    navigate("/citizendashboard", {
-                      state: {
-                        openTrack: true,
-                        trackComplaintNumber: complaintNumber,
-                      },
-                    });
-                    return;
-                  }
-
+                onClick={() =>
                   navigate("/", {
                     state: { trackComplaintNumber: complaintNumber },
-                  });
-                }}
+                  })
+                }
               >
                 {t("report.trackComplaint")} <span> →</span>
               </button>

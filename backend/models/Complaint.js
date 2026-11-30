@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const ComplaintCounter = require("./ComplaintCounter");
 
 const complaintSchema = new mongoose.Schema(
   {
@@ -195,6 +196,14 @@ const complaintSchema = new mongoose.Schema(
       actionTaken: { type: String, default: "" },
       sitePhoto: { type: String, default: "" },
       completionPhoto: { type: String, default: "" },
+      completionPhotos: {
+        type: [String],
+        default: [],
+        validate: {
+          validator: (photos) => photos.length <= 2,
+          message: "A maximum of two completion photos is allowed",
+        },
+      },
       verificationPhoto: { type: String, default: "" },
     },
 
@@ -267,13 +276,34 @@ complaintSchema.index({
 // GENERATE COMPLAINT NUMBER
 // ==========================================
 
-complaintSchema.pre("save", function () {
+complaintSchema.pre("save", async function () {
   if (!this.complaintNumber) {
-    this.complaintNumber =
-      "MRI-" +
-      Date.now().toString() +
-      "-" +
-      Math.floor(1000 + Math.random() * 9000);
+    const now = new Date();
+    const year = String(now.getFullYear());
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+
+    let counter;
+    try {
+      counter = await ComplaintCounter.findOneAndUpdate(
+        { _id: year },
+        { $inc: { sequence: 1 } },
+        { new: true, upsert: true }
+      );
+    } catch (error) {
+      if (error.code !== 11000) {
+        throw error;
+      }
+
+      counter = await ComplaintCounter.findOneAndUpdate(
+        { _id: year },
+        { $inc: { sequence: 1 } },
+        { new: true }
+      );
+    }
+
+    this.complaintNumber = `MRI-${year}${month}-${String(
+      counter.sequence
+    ).padStart(4, "0")}`;
   }
 
   // Add initial status history entry

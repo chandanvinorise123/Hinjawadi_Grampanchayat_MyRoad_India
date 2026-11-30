@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { divIcon, geoJSON, latLngBounds } from "leaflet";
+import { createPortal } from "react-dom";
 import {
   GeoJSON,
   MapContainer,
@@ -18,7 +19,9 @@ import {
   isComplaintReworkRequested,
 } from "./complaintMapMarker";
 import { HeatMapLayer } from "./HomeLeafletComplaintsMap";
+import { HomeComplaintPopup } from "./HomeGoogleComplaintsMap";
 import ComplaintMapPdfActions from "./ComplaintMapPdfActions";
+import getHomeMapClientId from "../../utils/homeMapClientId";
 import VerifierDecisionForm from "../../verifierprofiledashboard/VerifierDecisionForm";
 import "./ComplaintLocationMap.css";
 import "leaflet/dist/leaflet.css";
@@ -189,6 +192,74 @@ const MapZoomScale = ({ onZoomChange }) => {
   return null;
 };
 
+const AdminMapComplaintOverlay = ({
+  clientId,
+  complaint,
+  onClose,
+  renderPopupActions,
+  renderPopupFooterActions,
+  translate,
+  pinType,
+  isStaffMap = false,
+}) => {
+  const map = useMap();
+  const isMapFullscreen = document.fullscreenElement === map.getContainer();
+  const [fallbackClientId] = useState(
+    () => clientId || getHomeMapClientId()
+  );
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    if (isMapFullscreen) document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      if (isMapFullscreen) document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isMapFullscreen, onClose]);
+
+  if (!complaint) return null;
+
+  return createPortal(
+    <div
+      className={`home-map-complaint-overlay map-dashboard-complaint-overlay${isMapFullscreen ? " is-fullscreen" : ""}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+        event.stopPropagation();
+      }}
+      onTouchStart={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+    >
+      <div
+        className={`home-map-complaint-dialog map-dashboard-complaint-dialog${isStaffMap ? " staff-map-complaint-dialog" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${translate("home.mapComplaintLabel")} ${
+          complaint.complaintNumber || ""
+        }`}
+      >
+        <HomeComplaintPopup
+          clientId={clientId || fallbackClientId}
+          complaint={complaint}
+          onClose={onClose}
+          translate={translate}
+          isMapFullscreen
+          pinTypeOverride={pinType}
+          renderPopupActions={renderPopupActions}
+          renderPopupFooterActions={renderPopupFooterActions}
+        />
+      </div>
+    </div>,
+    map.getContainer()
+  );
+};
+
 const AdminLeafletMapControls = ({
   translate,
   isSatellite,
@@ -219,7 +290,9 @@ const AdminLeafletMapControls = ({
     { type: "verification", label: "admin_dashboard.map_pin_verification", status: "Under Verification" },
     { type: "rework", label: "admin_dashboard.map_pin_rejected", status: "Rejected" },
     { type: "resolved", label: "admin_dashboard.map_pin_resolved", status: "Resolved" },
-  ];
+  ].filter((indicator) =>
+    indicator.status === "All" || statusOptions.includes(indicator.status)
+  );
 
   useEffect(() => {
     const closeMenus = (event) => {
@@ -509,12 +582,52 @@ const MapBounds = ({ complaints, center, boundaryGeoJson, isFullscreen }) => {
   return null;
 };
 
+const MapFocusComplaint = ({ complaints, focusComplaintId, onFocus }) => {
+  const map = useMap();
+  const focusedComplaintIdRef = useRef("");
+
+  useEffect(() => {
+    if (!focusComplaintId) {
+      focusedComplaintIdRef.current = "";
+      return;
+    }
+
+    const complaint = complaints.find((item) =>
+      [item.id, item._id, item.complaintNumber].some(
+        (id) => id && String(id) === String(focusComplaintId)
+      )
+    );
+    if (!complaint) return;
+
+    const complaintId = String(complaint.id || complaint._id || "");
+    const latitude = Number(complaint.lat ?? complaint.coordinates?.latitude);
+    const longitude = Number(complaint.lng ?? complaint.coordinates?.longitude);
+    if (
+      !complaintId ||
+      focusedComplaintIdRef.current === complaintId ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      return;
+    }
+
+    focusedComplaintIdRef.current = complaintId;
+    map.flyTo([latitude, longitude], Math.max(map.getZoom(), 16), {
+      duration: 0.75,
+    });
+    onFocus(complaintId);
+  }, [complaints, focusComplaintId, map, onFocus]);
+
+  return null;
+};
+
 const AdminComplaintsMap = ({
   complaints,
   center,
   boundaryGeoJson = null,
   mapClassName = "ad-complaints-map",
   detailedHomePopups = false,
+  mapClientId = null,
   translate = (key) => key,
   reportedRange,
   onReportedRangeChange,
@@ -532,16 +645,68 @@ const AdminComplaintsMap = ({
   pdfGeneratingId = "",
   onVerifyComplaint,
   renderPopupActions,
+  focusComplaintId = "",
 }) => {
   const [isSatellite, setIsSatellite] = useState(false);
   const [isHeatmap, setIsHeatmap] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeComplaintId, setActiveComplaintId] = useState(null);
+  const [highlightedComplaintId, setHighlightedComplaintId] = useState(null);
+  const highlightedPinTimeoutRef = useRef(null);
   const [zoom, setZoom] = useState(12);
   const [imagePreview, setImagePreview] = useState(null);
   const imagePreviewCloseButtonRef = useRef(null);
-  const markerRefs = useRef(new Map());
+  const isFullscreenRef = useRef(false);
+  const isWorkPhotoFormOpenRef = useRef(false);
   const markerScale = getComplaintMapMarkerScale(zoom);
+
+  useEffect(() => () => {
+    if (highlightedPinTimeoutRef.current !== null) {
+      window.clearTimeout(highlightedPinTimeoutRef.current);
+    }
+  }, []);
+
+  const handleSelectComplaint = useCallback((complaintId) => {
+    if (highlightedPinTimeoutRef.current !== null) {
+      window.clearTimeout(highlightedPinTimeoutRef.current);
+      highlightedPinTimeoutRef.current = null;
+    }
+    setHighlightedComplaintId(null);
+    setActiveComplaintId(complaintId);
+  }, []);
+
+  const handleCloseComplaint = useCallback(() => {
+    const complaintId = String(activeComplaintId || "");
+    if (highlightedPinTimeoutRef.current !== null) {
+      window.clearTimeout(highlightedPinTimeoutRef.current);
+    }
+    setHighlightedComplaintId(complaintId);
+    highlightedPinTimeoutRef.current = window.setTimeout(() => {
+      setHighlightedComplaintId((currentId) =>
+        currentId === complaintId ? null : currentId
+      );
+      highlightedPinTimeoutRef.current = null;
+    }, 2800);
+    setActiveComplaintId((currentId) =>
+      currentId === complaintId ? null : currentId
+    );
+  }, [activeComplaintId]);
+
+  const handleFullscreenChange = useCallback((fullscreen) => {
+    if (
+      isFullscreenRef.current &&
+      !fullscreen &&
+      activeComplaintId &&
+      !isWorkPhotoFormOpenRef.current
+    ) {
+      handleCloseComplaint();
+    }
+    isFullscreenRef.current = fullscreen;
+    setIsFullscreen(fullscreen);
+  }, [activeComplaintId, handleCloseComplaint]);
+  const reportWorkPhotoFormOpen = useCallback((isOpen) => {
+    isWorkPhotoFormOpenRef.current = isOpen;
+  }, []);
   const markersByLocation = complaints.reduce((groups, complaint) => {
     const key = `${Number(complaint.lat)},${Number(complaint.lng)}`;
     groups.set(key, [...(groups.get(key) || []), complaint.id || complaint._id]);
@@ -559,15 +724,6 @@ const AdminComplaintsMap = ({
     imagePreviewCloseButtonRef.current?.focus();
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [imagePreview]);
-
-  useEffect(() => {
-    if (!activeComplaintId || !isFullscreen) return undefined;
-    const timeout = window.setTimeout(
-      () => markerRefs.current.get(activeComplaintId)?.openPopup(),
-      350
-    );
-    return () => window.clearTimeout(timeout);
-  }, [activeComplaintId, isFullscreen]);
 
   return (
     <MapContainer
@@ -602,6 +758,11 @@ const AdminComplaintsMap = ({
         center={center}
         boundaryGeoJson={boundaryGeoJson}
         isFullscreen={isFullscreen}
+      />
+      <MapFocusComplaint
+        complaints={complaints}
+        focusComplaintId={focusComplaintId}
+        onFocus={setActiveComplaintId}
       />
       {isHeatmap && <HeatMapLayer complaints={complaints} />}
       {boundaryGeoJson && (
@@ -672,12 +833,19 @@ const AdminComplaintsMap = ({
               photosRecord.before,
               images[0]
             );
-        const afterPhoto = firstPhotoPath(
-          complaint.inspection?.completionPhoto,
-          complaint.completionPhoto,
-          complaint.afterPhoto,
-          photosRecord.after
-        );
+        const completionPhotos = Array.isArray(complaint.inspection?.completionPhotos)
+          ? complaint.inspection.completionPhotos.map(getPhotoPath).filter(Boolean)
+          : [];
+        const afterPhotos = [...new Set([
+          ...completionPhotos,
+          firstPhotoPath(
+            complaint.inspection?.completionPhoto,
+            complaint.completionPhoto,
+            complaint.afterPhoto,
+            photosRecord.after
+          ),
+        ].filter(Boolean))];
+        const afterPhoto = afterPhotos[0] || "";
         const isResolved = pinType === "resolved";
         const popupPhotos = detailedHomePopups
           ? pinType === "open"
@@ -688,11 +856,14 @@ const AdminComplaintsMap = ({
                 ...(!isResolved && beforePhoto
                   ? [{ label: translate("home.mapBeforePhoto"), url: beforePhoto }]
                   : []),
-                ...(!isResolved && afterPhoto
-                  ? [{ label: translate("home.mapAfterPhoto"), url: afterPhoto }]
+                ...(!isResolved
+                  ? afterPhotos.map((url) => ({
+                      label: translate("home.mapAfterPhoto"),
+                      url,
+                    }))
                   : []),
                 ...images
-                  .filter((photo) => photo !== beforePhoto && photo !== afterPhoto)
+                  .filter((photo) => photo !== beforePhoto && !afterPhotos.includes(photo))
                   .map((url, index) => ({
                     label: `Complaint photo ${index + 1}`,
                     url,
@@ -700,21 +871,48 @@ const AdminComplaintsMap = ({
               ]
           : [
               ...(beforePhoto ? [{ label: "Before / site", url: beforePhoto }] : []),
-              ...(afterPhoto ? [{ label: "After work", url: afterPhoto }] : []),
+              ...afterPhotos.map((url) => ({ label: "After work", url })),
               ...images
-                .filter((photo) => photo !== beforePhoto && photo !== afterPhoto)
+                .filter((photo) => photo !== beforePhoto && !afterPhotos.includes(photo))
                 .map((url, index) => ({
                   label: `Complaint photo ${index + 1}`,
                   url,
                 })),
             ];
+        const homePopupPhotos = isResolved
+          ? [
+              { label: translate("home.mapBeforePhoto"), url: beforePhoto },
+              ...afterPhotos.map((url) => ({
+                label: translate("home.mapAfterPhoto"),
+                url,
+              })),
+            ]
+          : popupPhotos;
+        const homePopupComplaint = {
+          ...complaint,
+          lat: position.lat,
+          lng: position.lng,
+          images,
+          photos: {
+            ...(!Array.isArray(photosRecord) ? photosRecord : {}),
+            before: beforePhoto,
+            site: beforePhoto,
+            after: afterPhoto,
+          },
+          inspection: {
+            ...(complaint.inspection || {}),
+            sitePhoto: complaint.inspection?.sitePhoto || beforePhoto,
+            completionPhoto: complaint.inspection?.completionPhoto || afterPhoto,
+            completionPhotos,
+          },
+        };
         const reportedAt = complaint.createdAt || complaint.date;
         const parsedReportedAt = reportedAt ? new Date(reportedAt) : null;
         const reportDate = parsedReportedAt && !Number.isNaN(parsedReportedAt.getTime())
           ? parsedReportedAt.toLocaleString()
           : "Not available";
         const markerIcon = divIcon({
-          className: "scm-marker",
+          className: `scm-marker${String(complaint.id || complaint._id || "") === highlightedComplaintId ? " home-map-marker-highlighted" : ""}`,
           html: getComplaintMapMarkerSvg(complaint, pinType, true, markerScale),
           iconSize: [52 * markerScale, 66 * markerScale],
           iconAnchor: [26 * markerScale, 63 * markerScale],
@@ -730,34 +928,66 @@ const AdminComplaintsMap = ({
           !isResolvedComplaint &&
           pinType !== "verification" &&
           !(pinType === "rework" && hasAssignedStaff);
+        const renderOverlayActions = (overlayComplaint) => (
+          <>
+            {renderPopupActions?.(overlayComplaint, reportWorkPhotoFormOpen)}
+            {onVerifyComplaint &&
+              (pinType === "verification" ||
+                String(overlayComplaint.status || "").trim().toLowerCase() === "verified") && (
+                <VerifierDecisionForm
+                  complaint={overlayComplaint}
+                  onVerify={onVerifyComplaint}
+                  showVerificationDateTime={false}
+                />
+              )}
+            {canAssignStaff && (
+              <MapStaffAssignment
+                complaint={overlayComplaint}
+                staffOptions={staffOptions}
+                staffLoading={staffLoading}
+                staffLoadError={staffLoadError}
+                assignmentSavingKey={assignmentSavingKey}
+                onAssignStaff={onAssignStaff}
+                translate={translate}
+              />
+            )}
+          </>
+        );
+        const renderOverlayFooterActions = (overlayComplaint) => (
+          <ComplaintMapPdfActions
+            complaint={overlayComplaint}
+            onGeneratePdf={onGeneratePdf}
+            onShareMarathiPdf={onShareMarathiPdf}
+            generatingId={pdfGeneratingId}
+            translate={translate}
+            showMarathiPdf={false}
+          />
+        );
 
         return (
+          <React.Fragment key={complaint.id || complaint._id}>
           <Marker
-            key={complaint.id || complaint._id}
-            ref={(marker) => {
-              const complaintId = String(complaint.id || complaint._id || "");
-              if (marker) markerRefs.current.set(complaintId, marker);
-              else markerRefs.current.delete(complaintId);
-            }}
             position={markerPosition}
             icon={markerIcon}
             title={`${complaint.complaintNumber || translate("admin_dashboard.map_popup_complaint_fallback")} - ${complaint.issue || complaint.issueType || translate("admin_dashboard.map_popup_reported_issue_fallback")}`}
             eventHandlers={{
-              click: () => setActiveComplaintId(
+              click: () => handleSelectComplaint(
                 String(complaint.id || complaint._id || "")
               ),
-              popupopen: () => setActiveComplaintId(
+              popupopen: () => handleSelectComplaint(
                 String(complaint.id || complaint._id || "")
               ),
             }}
           >
+            {!detailedHomePopups && (
             <Popup
               maxWidth={560}
-              minWidth={320}
-              className={`admin-map-complaint-popup${detailedHomePopups ? " home-map-popup" : ""}${isFullscreen ? " home-map-popup-expanded" : ""}`}
+              minWidth={detailedHomePopups ? 240 : 320}
+              closeButton={!detailedHomePopups}
+              className={`admin-map-complaint-popup${detailedHomePopups ? " home-map-popup staff-home-map-popup" : ""}${isFullscreen ? " home-map-popup-expanded" : ""}`}
               eventHandlers={{
                 popupclose: () => {
-                  if (!isFullscreen) {
+                  if (!isFullscreenRef.current) {
                     setActiveComplaintId((selectedId) =>
                       String(selectedId) === String(complaint.id || complaint._id)
                         ? null
@@ -767,7 +997,20 @@ const AdminComplaintsMap = ({
                 },
               }}
             >
-              <div className="scm-popup">
+              <div className={`scm-popup${detailedHomePopups ? " home-map-google-popup" : ""}`}>
+                {detailedHomePopups && (
+                  <header className="home-map-popup-header">
+                    <div className="home-map-popup-title">
+                      <span>{translate("home.mapComplaintLabel")}</span>
+                      <strong>{complaint.complaintNumber || translate("admin_dashboard.map_popup_complaint_fallback")}</strong>
+                    </div>
+                    <span className={`home-map-status ${pinType}`}>
+                      {complaint.status
+                        ? translate(complaint.status, { defaultValue: complaint.status })
+                        : translate("admin_dashboard.map_popup_status_unavailable")}
+                    </span>
+                  </header>
+                )}
                 {pinType === "rework" && (
                   <div className="map-rework-notice" role="status">
                     {translate("admin_dashboard.map_rejected_reassign_notice", {
@@ -776,77 +1019,164 @@ const AdminComplaintsMap = ({
                     })}
                   </div>
                 )}
-                <div className="home-map-popup-heading">
-                  <strong>{complaint.complaintNumber || translate("admin_dashboard.map_popup_complaint_fallback")}</strong>
-                  {detailedHomePopups && (
-                    <span className={`home-map-status ${pinType}`}>
+                {detailedHomePopups ? (
+                  <div className="home-map-popup-body">
+                    <section
+                      className="home-map-popup-details"
+                      aria-label={translate("home.mapComplaintDetails")}
+                    >
+                      <h3>{translate("home.mapComplaintDetails")}</h3>
+                      <dl>
+                        <div>
+                          <dt>{translate("home.mapIssueLabel")}</dt>
+                          <dd>{complaint.issue || complaint.issueType
+                            ? translate(complaint.issue || complaint.issueType, {
+                                defaultValue: complaint.issue || complaint.issueType,
+                              })
+                            : translate("home.mapValueUnavailable")}</dd>
+                        </div>
+                        <div>
+                          <dt>{translate("home.mapCategoryLabel")}</dt>
+                          <dd>{complaint.category
+                            ? translate(complaint.category, { defaultValue: complaint.category })
+                            : translate("home.mapValueUnavailable")}</dd>
+                        </div>
+                        <div>
+                          <dt>{translate("home.mapLocationLabel")}</dt>
+                          <dd>{location || translate("home.mapValueUnavailable")}</dd>
+                        </div>
+                        {complaint.landmark && (
+                          <div>
+                            <dt>{translate("home.mapLandmarkLabel")}</dt>
+                            <dd>{complaint.landmark}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>{translate("home.mapReportedLabel")}</dt>
+                          <dd>{reportDate}</dd>
+                        </div>
+                        {complaint.citizenName && (
+                          <div>
+                            <dt>{translate("home.mapReportedByLabel")}</dt>
+                            <dd>{complaint.citizenName}</dd>
+                          </div>
+                        )}
+                        {complaint.assignedStaff && (
+                          <div>
+                            <dt>{translate("home.mapAssignedStaffLabel")}</dt>
+                            <dd>{complaint.assignedStaff}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>{translate("home.mapCoordinatesLabel")}</dt>
+                          <dd>
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {position.lat.toFixed(6)}, {position.lng.toFixed(6)}
+                            </a>
+                          </dd>
+                        </div>
+                        {complaint.description && (
+                          <div className="home-map-popup-description">
+                            <dt>{translate("home.mapDescriptionLabel")}</dt>
+                            <dd>{complaint.description}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    </section>
+                    <section
+                      className="home-map-popup-media"
+                      aria-label={translate("home.mapPhotosLabel")}
+                    >
+                      <h3>{translate("home.mapPhotosLabel")}</h3>
+                      <div className={`home-map-popup-media-grid${homePopupPhotos.filter((photo) => photo.url).length === 1 ? " is-single" : ""}`}>
+                        {homePopupPhotos.map((photo, index) => (
+                          photo.url ? (
+                            <button
+                              className="home-map-photo-trigger"
+                              type="button"
+                              aria-label={translate("home.mapOpenPhoto", { label: photo.label })}
+                              key={`${photo.url}-${index}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setImagePreview({
+                                  url: toMediaUrl(photo.url),
+                                  label: photo.label,
+                                });
+                              }}
+                            >
+                              <img src={toMediaUrl(photo.url)} alt={photo.label} loading="lazy" />
+                              <span>{photo.label}</span>
+                            </button>
+                          ) : (
+                            <div className="home-map-photo-unavailable" key={photo.label}>
+                              <span>{photo.label}</span>
+                              <p>{translate("home.mapPhotoUnavailable")}</p>
+                            </div>
+                          )
+                        ))}
+                        {homePopupPhotos.length === 0 && (
+                          <p className="home-map-photo-empty">{translate("home.mapPhotoUnavailable")}</p>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                ) : (
+                  <>
+                    <div className="home-map-popup-heading">
+                      <strong>{complaint.complaintNumber || translate("admin_dashboard.map_popup_complaint_fallback")}</strong>
+                    </div>
+                    <p>
+                      <b>{translate("admin_dashboard.map_popup_issue_label")}:</b>{" "}
+                      {complaint.issue || complaint.issueType
+                        ? translate(complaint.issue || complaint.issueType, {
+                            defaultValue: complaint.issue || complaint.issueType,
+                          })
+                        : translate("admin_dashboard.map_popup_reported_issue_fallback")}
+                    </p>
+                    <p>
+                      <b>{translate("admin_dashboard.map_popup_category_label")}:</b>{" "}
+                      {complaint.category
+                        ? translate(complaint.category, { defaultValue: complaint.category })
+                        : translate("admin_dashboard.map_popup_category_unavailable")}
+                    </p>
+                    <p>
+                      <b>{translate("admin_dashboard.map_popup_status_label")}:</b>{" "}
                       {complaint.status
                         ? translate(complaint.status, { defaultValue: complaint.status })
                         : translate("admin_dashboard.map_popup_status_unavailable")}
-                    </span>
-                  )}
-                </div>
-                <p>
-                  <b>{translate("admin_dashboard.map_popup_issue_label")}:</b>{" "}
-                  {complaint.issue || complaint.issueType
-                    ? translate(complaint.issue || complaint.issueType, {
-                        defaultValue: complaint.issue || complaint.issueType,
-                      })
-                    : translate("admin_dashboard.map_popup_reported_issue_fallback")}
-                </p>
-                <p>
-                  <b>{translate("admin_dashboard.map_popup_category_label")}:</b>{" "}
-                  {complaint.category
-                    ? translate(complaint.category, { defaultValue: complaint.category })
-                    : translate("admin_dashboard.map_popup_category_unavailable")}
-                </p>
-                {!detailedHomePopups && (
-                  <p>
-                    <b>{translate("admin_dashboard.map_popup_status_label")}:</b>{" "}
-                    {complaint.status
-                      ? translate(complaint.status, { defaultValue: complaint.status })
-                      : translate("admin_dashboard.map_popup_status_unavailable")}
-                  </p>
-                )}
-                <p><b>{translate("admin_dashboard.map_popup_location_label")}:</b> {location || translate("admin_dashboard.map_popup_address_unprovided")}</p>
-                {complaint.landmark && <p><b>{translate("admin_dashboard.map_popup_landmark_label")}:</b> {complaint.landmark}</p>}
-                <p><b>{translate("admin_dashboard.map_popup_reported_label")}:</b> {reportDate}</p>
-                {complaint.citizenName && (
-                  <p><b>{translate("admin_dashboard.map_popup_reported_by_label")}:</b> {complaint.citizenName}</p>
-                )}
-                {complaint.assignedStaff && (
-                  <p><b>{translate("admin_dashboard.map_popup_assigned_staff_label")}:</b> {complaint.assignedStaff}</p>
-                )}
-                <p>
-                  <b>{translate("admin_dashboard.map_popup_coordinates_label")}:</b>{" "}
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {position.lat.toFixed(6)}, {position.lng.toFixed(6)}
-                  </a>
-                </p>
-                {complaint.description && <p>{complaint.description}</p>}
-                {detailedHomePopups && isResolved && (
-                  <div className="home-map-resolution-photos">
-                    {[
-                      {
-                        label: translate("home.mapBeforePhoto"),
-                        url: beforePhoto,
-                      },
-                      {
-                        label: translate("home.mapAfterPhoto"),
-                        url: afterPhoto,
-                      },
-                    ].map((photo) => (
-                      <div key={photo.label}>
-                        <strong>{photo.label}</strong>
-                        {photo.url ? (
+                    </p>
+                    <p><b>{translate("admin_dashboard.map_popup_location_label")}:</b> {location || translate("admin_dashboard.map_popup_address_unprovided")}</p>
+                    {complaint.landmark && <p><b>{translate("admin_dashboard.map_popup_landmark_label")}:</b> {complaint.landmark}</p>}
+                    <p><b>{translate("admin_dashboard.map_popup_reported_label")}:</b> {reportDate}</p>
+                    {complaint.citizenName && (
+                      <p><b>{translate("admin_dashboard.map_popup_reported_by_label")}:</b> {complaint.citizenName}</p>
+                    )}
+                    {complaint.assignedStaff && (
+                      <p><b>{translate("admin_dashboard.map_popup_assigned_staff_label")}:</b> {complaint.assignedStaff}</p>
+                    )}
+                    <p>
+                      <b>{translate("admin_dashboard.map_popup_coordinates_label")}:</b>{" "}
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${position.lat},${position.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {position.lat.toFixed(6)}, {position.lng.toFixed(6)}
+                      </a>
+                    </p>
+                    {complaint.description && <p>{complaint.description}</p>}
+                    {popupPhotos.length > 0 && (
+                      <div className="scm-popup-photos">
+                        {popupPhotos.map((photo, index) => (
                           <button
                             className="admin-map-image-preview-trigger"
                             type="button"
                             aria-label={`Preview ${photo.label}`}
+                            key={`${photo.url}-${index}`}
                             onClick={(event) => {
                               event.stopPropagation();
                               setImagePreview({
@@ -855,40 +1185,17 @@ const AdminComplaintsMap = ({
                               });
                             }}
                           >
-                            <img src={toMediaUrl(photo.url)} alt={photo.label} loading="lazy" />
+                            <img
+                              src={toMediaUrl(photo.url)}
+                              alt={photo.label}
+                              loading="lazy"
+                            />
+                            <span>{photo.label}</span>
                           </button>
-                        ) : (
-                          <p>{translate("home.mapPhotoUnavailable")}</p>
-                        )}
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
-                {popupPhotos.length > 0 && (
-                  <div className="scm-popup-photos">
-                    {popupPhotos.map((photo, index) => (
-                      <button
-                        className="admin-map-image-preview-trigger"
-                        type="button"
-                        aria-label={`Preview ${photo.label}`}
-                        key={`${photo.url}-${index}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setImagePreview({
-                            url: toMediaUrl(photo.url),
-                            label: photo.label,
-                          });
-                        }}
-                      >
-                        <img
-                          src={toMediaUrl(photo.url)}
-                          alt={photo.label}
-                          loading="lazy"
-                        />
-                        <span>{photo.label}</span>
-                      </button>
-                    ))}
-                  </div>
+                    )}
+                  </>
                 )}
                 {canAssignStaff ||
                 onGeneratePdf ||
@@ -897,7 +1204,7 @@ const AdminComplaintsMap = ({
                   (pinType === "verification" ||
                     String(complaint.status || "").trim().toLowerCase() === "verified")) ? (
                   <div className="admin-map-popup-actions">
-                    {renderPopupActions?.(complaint)}
+                    {renderPopupActions?.(complaint, reportWorkPhotoFormOpen)}
                     {onVerifyComplaint &&
                       (pinType === "verification" ||
                         String(complaint.status || "").trim().toLowerCase() === "verified") && (
@@ -928,7 +1235,22 @@ const AdminComplaintsMap = ({
                 ) : null}
               </div>
             </Popup>
+            )}
           </Marker>
+          {detailedHomePopups &&
+            String(activeComplaintId) === String(complaint.id || complaint._id) && (
+              <AdminMapComplaintOverlay
+                clientId={mapClientId}
+                complaint={homePopupComplaint}
+                onClose={handleCloseComplaint}
+                pinType={pinType}
+                isStaffMap={Boolean(renderPopupActions)}
+                renderPopupActions={renderOverlayActions}
+                renderPopupFooterActions={renderOverlayFooterActions}
+                translate={translate}
+              />
+            )}
+          </React.Fragment>
         );
       })}
       <AdminLeafletMapControls
@@ -945,7 +1267,7 @@ const AdminComplaintsMap = ({
         onResetFilters={onResetFilters}
         complaints={complaints}
         isFullscreen={isFullscreen}
-        onFullscreenChange={setIsFullscreen}
+        onFullscreenChange={handleFullscreenChange}
       />
       {imagePreview && (
         <div

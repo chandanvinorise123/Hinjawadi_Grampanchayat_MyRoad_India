@@ -6,6 +6,18 @@
   margin-top: 12px;
 }
 
+.home-map-popup-footer .complaint-map-pdf-actions {
+  flex: 0 1 auto;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 0;
+}
+
+.home-map-popup-footer .complaint-map-pdf-actions button {
+  padding: 6px 9px;
+  font-size: 11px;
+}
+
 .complaint-map-pdf-actions button {
   display: inline-flex;
   align-items: center;
@@ -60,6 +72,17 @@
 .leaflet-popup.home-map-popup.dashboard-map-popup .leaflet-popup-content {
   width: min(520px, calc(100vw - 48px));
   max-height: min(72dvh, 680px);
+  overflow-y: auto;
+}
+
+.admin-map-complaint-popup .scm-popup.home-map-google-popup {
+  box-sizing: border-box;
+  padding: 9px;
+  border: 1px solid #dce5ef;
+  border-radius: 13px;
+  background: #f7f9fc;
+  box-shadow: 0 14px 36px rgba(16, 38, 67, 0.2);
+  color: #1d2b3d;
   overflow-y: auto;
 }
 
@@ -191,6 +214,88 @@
   color: #b91c1c;
 }
 
+.map-dashboard-complaint-dialog .map-staff-assignment {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0;
+  padding: 8px 10px;
+  border: 1px solid #d6e2ec;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment > label {
+  color: #29485f;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #c8d6e2;
+  border-radius: 7px;
+  background: #f9fbfd;
+  color: #243b50;
+  font: inherit;
+  font-size: 12px;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment select:focus-visible {
+  border-color: #3b82a0;
+  outline: 3px solid rgba(59, 130, 160, 0.2);
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-actions {
+  grid-column: 3;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-actions button {
+  min-height: 34px;
+  padding: 6px 11px;
+  border-color: #176b58;
+  border-radius: 7px;
+  background: #176b58;
+  color: #fff;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-actions button:hover:not(:disabled):not(.map-staff-assignment-cancel) {
+  background: #105544;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-actions button:focus-visible {
+  outline: 3px solid rgba(59, 130, 160, 0.25);
+  outline-offset: 2px;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-actions .map-staff-assignment-cancel {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: #475569;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-actions .map-staff-assignment-cancel:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.map-dashboard-complaint-dialog .map-staff-assignment-success,
+.map-dashboard-complaint-dialog .map-staff-assignment-error,
+.map-dashboard-complaint-dialog .map-staff-options-feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .home-map-status.rework {
   background: #e5e7eb;
   color: #111827;
@@ -231,6 +336,26 @@
   background: #111827;
   box-shadow: 0 0 0 1px #030712;
   transform: rotate(-45deg);
+}
+
+@media (max-width: 480px) {
+  .map-dashboard-complaint-dialog .map-staff-assignment {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 6px 8px;
+    padding: 8px;
+  }
+
+  .map-dashboard-complaint-dialog .map-staff-assignment > label {
+    grid-column: 1 / -1;
+  }
+
+  .map-dashboard-complaint-dialog .map-staff-assignment select {
+    grid-column: 1;
+  }
+
+  .map-dashboard-complaint-dialog .map-staff-assignment-actions {
+    grid-column: 2;
+  }
 }
 
 @media (max-width: 480px) {

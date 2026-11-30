@@ -297,6 +297,25 @@
   margin-right: 10px;
 }
 
+.home-map-panel:not(.home-map-panel-full) .home-map-pin-indicators {
+  max-width: min(160px, calc(100vw - 32px));
+  gap: 3px;
+  padding: 4px;
+}
+
+.home-map-panel:not(.home-map-panel-full) .home-map-pin-indicator {
+  gap: 5px;
+  padding: 3px 5px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.home-map-panel:not(.home-map-panel-full) .home-map-pin-indicator-icon {
+  width: 12px;
+  height: 12px;
+  flex-basis: 12px;
+}
+
 .home-leaflet-map-type-button,
 .home-leaflet-fullscreen-button {
   min-height: 44px;

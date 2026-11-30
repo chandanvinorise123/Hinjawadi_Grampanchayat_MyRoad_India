@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import HomeLeafletComplaintsMap from "./HomeLeafletComplaintsMap";
 import { isWithinReportedRange } from "./homeComplaintMapFilters";
+import getHomeMapClientId from "../../utils/homeMapClientId";
 
 const DEFAULT_CENTER = { lat: 18.5913, lng: 73.7389 };
 
@@ -38,6 +39,7 @@ const DashboardComplaintsMap = ({
   complaints = [],
   center,
   translate = (key) => key,
+  mapScopedOverlay = false,
   selectedComplaintId = null,
   onMapClick,
   onComplaintSelect,
@@ -54,6 +56,9 @@ const DashboardComplaintsMap = ({
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
+  const [dashboardMapClientId] = useState(() =>
+    mapScopedOverlay ? getHomeMapClientId() : null
+  );
 
   const locatedComplaints = useMemo(
     () => complaints.map(normalizeCoordinates).filter(Boolean),
@@ -150,6 +155,9 @@ const DashboardComplaintsMap = ({
         boundaryGeoJson={boundaryGeoJson}
         mapClassName="dashboard-complaints-map home-live-complaints-map"
         translate={translate}
+        clientId={dashboardMapClientId}
+        popupExpanded={mapScopedOverlay}
+        overlayWithinMap={mapScopedOverlay}
         selectedComplaintId={selectedComplaintId}
         onMapClick={onMapClick}
         onComplaintSelect={onComplaintSelect}

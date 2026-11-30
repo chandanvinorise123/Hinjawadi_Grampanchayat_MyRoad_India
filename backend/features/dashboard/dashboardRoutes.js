@@ -29,6 +29,12 @@ const findAssignedUser = async (role, identifier) => {
 const toComplaintView = (complaint) => {
   const value = complaint.toObject ? complaint.toObject() : complaint;
   const inspection = value.inspection || {};
+  const completionPhotos = Array.isArray(inspection.completionPhotos)
+    ? inspection.completionPhotos
+        .filter((photo) => typeof photo === "string" && photo.trim())
+        .slice(0, 2)
+    : [];
+  const completionPhoto = inspection.completionPhoto || completionPhotos[0] || "";
   const citizenProfile = value.citizenId && typeof value.citizenId === "object"
     ? value.citizenId
     : null;
@@ -118,7 +124,7 @@ const toComplaintView = (complaint) => {
     photos: {
       before: images[0] || "",
       site: inspection.sitePhoto || images[0] || "",
-      after: inspection.completionPhoto || "",
+      after: completionPhoto,
       verification: inspection.verificationPhoto || "",
     },
     inspection: {
@@ -128,7 +134,8 @@ const toComplaintView = (complaint) => {
       remarks: inspection.remarks || "",
       actionTaken: inspection.actionTaken || "",
       sitePhoto: inspection.sitePhoto || "",
-      completionPhoto: inspection.completionPhoto || "",
+      completionPhoto,
+      completionPhotos,
       verificationPhoto: inspection.verificationPhoto || "",
     },
     log,
@@ -376,7 +383,10 @@ router.patch("/complaints/:id", async (req, res) => {
     if (updates.priority && !Complaint.schema.path("priority").enumValues.includes(updates.priority)) {
       return res.status(400).json({ success: false, message: "Invalid complaint priority" });
     }
-    if (updates.inspection && typeof updates.inspection !== "object") {
+    if (
+      updates.inspection !== undefined &&
+      (!updates.inspection || typeof updates.inspection !== "object" || Array.isArray(updates.inspection))
+    ) {
       return res.status(400).json({ success: false, message: "Invalid inspection data" });
     }
     if (
@@ -389,11 +399,16 @@ router.patch("/complaints/:id", async (req, res) => {
     if (updates.description && updates.description.length > 2000) {
       return res.status(400).json({ success: false, message: "Complaint description cannot exceed 2000 characters" });
     }
-    if (
-      updates.inspection &&
-      Object.values(updates.inspection).some((value) => typeof value !== "string")
-    ) {
-      return res.status(400).json({ success: false, message: "Inspection fields must be strings" });
+    const invalidInspectionValue = updates.inspection &&
+      Object.entries(updates.inspection).some(([field, value]) => (
+        field === "completionPhotos"
+          ? !Array.isArray(value) ||
+            value.length > 2 ||
+            value.some((photo) => typeof photo !== "string")
+          : typeof value !== "string"
+      ));
+    if (invalidInspectionValue) {
+        return res.status(400).json({ success: false, message: "Invalid inspection field values" });
     }
 
     const complaintId = new mongoose.Types.ObjectId(req.params.id);
@@ -401,6 +416,24 @@ router.patch("/complaints/:id", async (req, res) => {
 
     if (!previousComplaint) {
       return res.status(404).json({ success: false, message: "Complaint not found" });
+    }
+
+    if (updates.inspection) {
+      const incomingInspection = updates.inspection;
+      const previousInspection = previousComplaint.inspection || {};
+      updates.inspection = {
+        ...previousInspection,
+        ...incomingInspection,
+      };
+      if (
+        !Object.prototype.hasOwnProperty.call(incomingInspection, "completionPhotos") &&
+        Object.prototype.hasOwnProperty.call(incomingInspection, "completionPhoto") &&
+        incomingInspection.completionPhoto !== previousInspection.completionPhoto
+      ) {
+        updates.inspection.completionPhotos = incomingInspection.completionPhoto
+          ? [incomingInspection.completionPhoto]
+          : [];
+      }
     }
 
     if (updates.assignedStaffId) {

@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { createPortal } from "react-dom";
+import { DomEvent, divIcon, geoJSON } from "leaflet";
+import { GeoJSON, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import "./staffdashboard.css";
 import logo from "../assets/logo.jpeg";
 import { fetchDashboard, fetchStaffAssignedComplaints, fetchStaffNewComplaints, getStoredUser, getUserId, updateDashboardComplaint, updateDashboardProfile, markDashboardNotificationRead, toMediaUrl, uploadDashboardPhoto } from "../utils/dashboardApi";
@@ -20,11 +23,13 @@ import CompletedWork from "../verifierprofiledashboard/CompletedWork";
 import AdminComplaintsMap from "../components/maps/AdminComplaintsMap";
 import { isApprovedCompletedWork } from "../utils/completedWork";
 import {
+  getComplaintMapMarkerSvg,
   getComplaintMapPinType,
   isComplaintAwaitingVerification,
   isComplaintReworkRequested,
 } from "../components/maps/complaintMapMarker";
 import { isWithinReportedRange } from "../components/maps/homeComplaintMapFilters";
+import getHomeMapClientId from "../utils/homeMapClientId";
 
 /* ============================================
    CONSTANTS & CONFIGURATION
@@ -77,79 +82,882 @@ const mapStaffComplaint = (complaint) => ({
     sitePhoto: complaint.images?.[0] || "",
     actionTaken: "",
     completionPhoto: "",
+    completionPhotos: [],
     inspectionDate: "",
     completionDate: "",
   },
 });
 
-const StaffMapWorkUpload = ({ complaint, onSubmitWork, translate }) => {
-  const [afterPhoto, setAfterPhoto] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+const StaffWorkPhotoMapBounds = ({ boundaryGeoJson, position }) => {
+  const map = useMap();
+  const [latitude, longitude] = position;
 
-  const status = String(complaint.status || "").trim().toLowerCase();
-  if (["verified", "resolved", "closed", "under verification", "under review", "submitted"].includes(status)) return null;
+  useEffect(() => {
+    const fitMap = () => {
+      map.invalidateSize();
+      if (boundaryGeoJson) {
+        const bounds = geoJSON(boundaryGeoJson).getBounds();
+        if (bounds.isValid()) {
+          if (!bounds.contains(position)) bounds.extend(position);
+          map.fitBounds(bounds, { padding: [16, 16] });
+          return;
+        }
+      }
+      map.setView(position, 15, { animate: false });
+    };
+    let fullscreenTimeout;
+    const handleFullscreenChange = () => {
+      window.clearTimeout(fullscreenTimeout);
+      fullscreenTimeout = window.setTimeout(fitMap, 300);
+    };
 
-  const handlePhotoUpload = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError("");
-    setSuccess("");
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    fitMap();
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.clearTimeout(fullscreenTimeout);
+    };
+  }, [boundaryGeoJson, latitude, longitude, map, position]);
+
+  return null;
+};
+
+const StaffWorkPhotoMapControls = ({
+  mapTypeId,
+  onMapTypeChange,
+  translate,
+}) => {
+  const map = useMap();
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    let resizeTimeout;
+    const handleFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === map.getContainer());
+      window.clearTimeout(resizeTimeout);
+      resizeTimeout = window.setTimeout(() => map.invalidateSize(), 200);
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.clearTimeout(resizeTimeout);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    const controls = map.getContainer().querySelectorAll(
+      ".sd-map-work-map-controls .leaflet-control"
+    );
+    controls.forEach((control) => {
+      DomEvent.disableClickPropagation(control);
+      DomEvent.disableScrollPropagation(control);
+    });
+
+    return () => {
+      controls.forEach((control) => DomEvent.off(control));
+    };
+  }, [map]);
+
+  const toggleFullscreen = async (event) => {
+    event.stopPropagation();
     try {
-      const uploaded = await uploadDashboardPhoto(file);
-      setAfterPhoto(uploaded.publicUrl);
-    } catch (uploadError) {
-      setError(uploadError.message || translate("staff_dashboard.map_upload_error"));
-    } finally {
-      setUploading(false);
-      event.target.value = "";
+      if (document.fullscreenElement === map.getContainer()) {
+        await document.exitFullscreen();
+      } else {
+        await map.getContainer().requestFullscreen();
+      }
+    } catch (error) {
+      console.error("Unable to toggle staff work photo map fullscreen:", error);
     }
   };
 
-  const submitForVerification = async () => {
-    if (!afterPhoto) {
+  const isSatellite = mapTypeId === "satellite";
+
+  return (
+    <>
+      <div className="leaflet-top leaflet-left sd-map-work-map-controls">
+        <div className="leaflet-control">
+          <button
+            type="button"
+            className="sd-map-work-map-control-button sd-map-work-map-type-button"
+            aria-label={translate(isSatellite ? "home.mapRoadmapView" : "home.mapSatelliteView")}
+            aria-pressed={isSatellite}
+            onClick={(event) => {
+              event.stopPropagation();
+              onMapTypeChange(isSatellite ? "roadmap" : "satellite");
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14.5 3.5 20.5 9.5l-3.2 3.2-6-6 3.2-3.2ZM10 8l6 6M8 11 4 15m5-1-5 5m9-7 6 6" />
+            </svg>
+            <span>{translate(isSatellite ? "home.mapRoadmapView" : "home.mapSatelliteView")}</span>
+          </button>
+        </div>
+      </div>
+      <div className="leaflet-top leaflet-right sd-map-work-map-controls">
+        <div className="leaflet-control">
+          <button
+            type="button"
+            className="sd-map-work-map-control-button sd-map-work-map-fullscreen-button"
+            aria-label={translate(isFullscreen
+              ? "staff_dashboard.map_exit_fullscreen"
+              : "staff_dashboard.map_open_fullscreen")}
+            aria-pressed={isFullscreen}
+            title={translate(isFullscreen
+              ? "staff_dashboard.map_exit_fullscreen"
+              : "staff_dashboard.map_open_fullscreen")}
+            onClick={toggleFullscreen}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              {isFullscreen ? (
+                <path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" />
+              ) : (
+                <path d="M9 3H3v6m12-6h6v6m0 6v6h-6M9 21H3v-6" />
+              )}
+            </svg>
+          </button>
+        </div>
+      </div>
+    </>
+  );
+};
+
+const STAFF_MAP_MAX_WORK_PHOTOS = 2;
+const STAFF_MAP_MAX_PHOTO_SIZE = 10 * 1024 * 1024;
+const STAFF_MAP_ALLOWED_PHOTO_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
+const StaffMapWorkUpload = ({
+  complaint,
+  onSubmitWork,
+  onFormOpenChange,
+  translate,
+  staffName,
+  boundaryGeoJson,
+}) => {
+  const [photos, setPhotos] = useState([]);
+  const photosRef = useRef([]);
+  const formOverlayRef = useRef(null);
+  const uploadTriggerRef = useRef(null);
+  const [formPortalContainer, setFormPortalContainer] = useState(() =>
+    typeof document === "undefined"
+      ? null
+      : document.fullscreenElement || document.body
+  );
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [mapTypeId, setMapTypeId] = useState("roadmap");
+  const filePickerActiveRef = useRef(false);
+  const filePickerFocusTimeoutRef = useRef(null);
+  const filePickerPortalContainerRef = useRef(null);
+  const filePickerFullscreenElementRef = useRef(null);
+  const fullscreenFallbackElementRef = useRef(null);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const cameraOpenRef = useRef(false);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [cameraError, setCameraError] = useState("");
+  const fileInputRef = useRef(null);
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const cameraStreamRef = useRef(null);
+
+  const clearFullscreenFallback = useCallback(() => {
+    fullscreenFallbackElementRef.current?.classList.remove(
+      "sd-work-photo-picker-fullscreen-fallback"
+    );
+    fullscreenFallbackElementRef.current = null;
+  }, []);
+
+  const resolveFormPortalContainer = useCallback((trigger = uploadTriggerRef.current) => {
+    if (typeof document === "undefined") return null;
+    const fullscreenElement = document.fullscreenElement;
+    if (fullscreenElement && formOverlayRef.current?.contains(fullscreenElement)) {
+      return formPortalContainer;
+    }
+    const complaintOverlay = trigger?.closest(".map-dashboard-complaint-overlay");
+    if (
+      complaintOverlay &&
+      (complaintOverlay.classList.contains("is-fullscreen") ||
+        (fullscreenElement && fullscreenElement.contains(complaintOverlay)))
+    ) {
+      return complaintOverlay;
+    }
+    return fullscreenElement || document.body;
+  }, [formPortalContainer]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const pickerFullscreenElement = filePickerFullscreenElementRef.current;
+      if (
+        filePickerActiveRef.current &&
+        pickerFullscreenElement?.isConnected &&
+        !document.fullscreenElement
+      ) {
+        pickerFullscreenElement.classList.add(
+          "sd-work-photo-picker-fullscreen-fallback"
+        );
+        fullscreenFallbackElementRef.current = pickerFullscreenElement;
+        return;
+      }
+
+      if (document.fullscreenElement) {
+        clearFullscreenFallback();
+      }
+      if (!filePickerActiveRef.current) {
+        setFormPortalContainer(resolveFormPortalContainer());
+      }
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, [clearFullscreenFallback, resolveFormPortalContainer]);
+
+  const status = String(complaint.status || "").trim().toLowerCase();
+  const latitudeValue = complaint.lat ?? complaint.coordinates?.latitude;
+  const longitudeValue = complaint.lng ?? complaint.coordinates?.longitude;
+  const latitude = Number(latitudeValue);
+  const longitude = Number(longitudeValue);
+  const hasCoordinates =
+    latitudeValue !== null &&
+    latitudeValue !== undefined &&
+    latitudeValue !== "" &&
+    longitudeValue !== null &&
+    longitudeValue !== undefined &&
+    longitudeValue !== "" &&
+    Number.isFinite(latitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    Number.isFinite(longitude) &&
+    longitude >= -180 &&
+    longitude <= 180;
+  const mapPosition = useMemo(
+    () => [latitude, longitude],
+    [latitude, longitude]
+  );
+  const googleMapsLocationUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
+  const openGoogleMapsLocation = useCallback(() => {
+    window.open(googleMapsLocationUrl, "_blank", "noopener,noreferrer");
+  }, [googleMapsLocationUrl]);
+  const workPhotoMarkerEvents = useMemo(
+    () => ({ click: openGoogleMapsLocation }),
+    [openGoogleMapsLocation]
+  );
+  const markerCategory = complaint.category;
+  const markerIssue = complaint.issue;
+  const markerIssueType = complaint.issueType;
+  const workPhotoMarkerIcon = useMemo(() => divIcon({
+    className: "scm-marker",
+    html: getComplaintMapMarkerSvg({
+      category: markerCategory,
+      issue: markerIssue,
+      issueType: markerIssueType,
+    }, "assigned", true, 0.75),
+    iconSize: [39, 50],
+    iconAnchor: [19.5, 47],
+  }), [markerCategory, markerIssue, markerIssueType]);
+  const locationValue = typeof complaint.location === "string"
+    ? complaint.location
+    : complaint.location?.address || complaint.location?.name || "";
+  const displayedStaffName = String(staffName || complaint.assignedStaff || "").trim() ||
+    translate("staff_dashboard.map_staff_name_unavailable");
+
+  const stopRearCamera = useCallback(() => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    cameraOpenRef.current = false;
+    setCameraError("");
+    setIsCameraOpen(false);
+  }, []);
+
+  const clearPhotos = useCallback(() => {
+    photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.preview));
+    photosRef.current = [];
+    setPhotos([]);
+  }, []);
+
+  const closeForm = useCallback((force = false) => {
+    if (isSaving && !force) return;
+    stopRearCamera();
+    clearPhotos();
+    setError("");
+    setCameraError("");
+    filePickerActiveRef.current = false;
+    window.clearTimeout(filePickerFocusTimeoutRef.current);
+    filePickerFocusTimeoutRef.current = null;
+    filePickerPortalContainerRef.current = null;
+    filePickerFullscreenElementRef.current = null;
+    clearFullscreenFallback();
+    setIsFormOpen(false);
+    onFormOpenChange?.(false);
+  }, [clearFullscreenFallback, clearPhotos, isSaving, onFormOpenChange, stopRearCamera]);
+
+  const restoreFilePickerView = useCallback(() => {
+    const portalContainer = filePickerPortalContainerRef.current;
+    const fullscreenElement = filePickerFullscreenElementRef.current;
+    filePickerPortalContainerRef.current = null;
+    filePickerFullscreenElementRef.current = null;
+    filePickerActiveRef.current = false;
+
+    setFormPortalContainer(
+      portalContainer?.isConnected
+        ? portalContainer
+        : resolveFormPortalContainer()
+    );
+
+    if (
+      !document.fullscreenElement &&
+      fullscreenElement?.isConnected &&
+      typeof fullscreenElement.requestFullscreen === "function"
+    ) {
+      fullscreenElement.requestFullscreen().catch((fullscreenError) => {
+        console.error(
+          "Unable to restore the map's fullscreen view after choosing work photos:",
+          fullscreenError
+        );
+      });
+    }
+  }, [resolveFormPortalContainer]);
+
+  useEffect(() => {
+    if (!isFormOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isFormOpen]);
+
+  useEffect(() => {
+    if (!isFormOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key !== "Escape") return;
+      if (cameraOpenRef.current) {
+        stopRearCamera();
+      } else {
+        closeForm();
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isFormOpen, closeForm, stopRearCamera]);
+
+  useEffect(() => {
+    if (!isFormOpen) return undefined;
+    const handleWindowFocus = () => {
+      if (!filePickerActiveRef.current) return;
+      window.clearTimeout(filePickerFocusTimeoutRef.current);
+      filePickerFocusTimeoutRef.current = window.setTimeout(() => {
+        if (!filePickerActiveRef.current) return;
+        restoreFilePickerView();
+      }, 500);
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      window.clearTimeout(filePickerFocusTimeoutRef.current);
+      filePickerFocusTimeoutRef.current = null;
+    };
+  }, [isFormOpen, restoreFilePickerView]);
+
+  useEffect(() => {
+    if (!isCameraOpen || !videoRef.current || !cameraStreamRef.current) return;
+    videoRef.current.srcObject = cameraStreamRef.current;
+    videoRef.current.play().catch((playError) => {
+      console.error("Staff map rear camera preview failed:", playError);
+      setCameraError(translate("staff_dashboard.map_camera_preview_error"));
+    });
+  }, [isCameraOpen, translate]);
+
+  useEffect(() => () => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.preview));
+    clearFullscreenFallback();
+    onFormOpenChange?.(false);
+  }, [clearFullscreenFallback, onFormOpenChange]);
+
+  const addPhoto = (file) => {
+    if (!file) return false;
+    if (photosRef.current.length >= STAFF_MAP_MAX_WORK_PHOTOS) {
+      setError(translate("staff_dashboard.map_photo_limit_error"));
+      return false;
+    }
+
+    const fileType = String(file.type || "").toLowerCase();
+    if (!STAFF_MAP_ALLOWED_PHOTO_TYPES.has(fileType)) {
+      setError(translate("staff_dashboard.map_photo_type_error"));
+      return false;
+    }
+    if (file.size <= 0) {
+      setError(translate("staff_dashboard.map_photo_type_error"));
+      return false;
+    }
+    if (file.size > STAFF_MAP_MAX_PHOTO_SIZE) {
+      setError(translate("staff_dashboard.map_photo_size_error"));
+      return false;
+    }
+
+    const nextPhotos = [
+      ...photosRef.current,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        file,
+        preview: URL.createObjectURL(file),
+        publicUrl: "",
+      },
+    ];
+    photosRef.current = nextPhotos;
+    setPhotos(nextPhotos);
+    setError("");
+    setCameraError("");
+    return true;
+  };
+
+  const handleFileSelection = (event) => {
+    const selectedFiles = Array.from(event.target.files || []);
+    const availableSlots = STAFF_MAP_MAX_WORK_PHOTOS - photosRef.current.length;
+    for (const file of selectedFiles.slice(0, availableSlots)) {
+      addPhoto(file);
+    }
+    if (selectedFiles.length > availableSlots) {
+      setError(translate("staff_dashboard.map_photo_limit_error"));
+    }
+    window.clearTimeout(filePickerFocusTimeoutRef.current);
+    filePickerFocusTimeoutRef.current = null;
+    event.target.value = "";
+    restoreFilePickerView();
+  };
+
+  const openFilePicker = () => {
+    if (!fileInputRef.current) return;
+    window.clearTimeout(filePickerFocusTimeoutRef.current);
+    filePickerFocusTimeoutRef.current = null;
+    filePickerPortalContainerRef.current = formPortalContainer;
+    filePickerFullscreenElementRef.current = document.fullscreenElement;
+    filePickerActiveRef.current = true;
+    fileInputRef.current.click();
+  };
+
+  const removePhoto = (photoId) => {
+    const removedPhoto = photosRef.current.find((photo) => photo.id === photoId);
+    if (removedPhoto) URL.revokeObjectURL(removedPhoto.preview);
+    const nextPhotos = photosRef.current.filter((photo) => photo.id !== photoId);
+    photosRef.current = nextPhotos;
+    setPhotos(nextPhotos);
+    setError("");
+  };
+
+  const openRearCamera = async () => {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(translate("staff_dashboard.map_camera_unavailable"));
+      return;
+    }
+
+    try {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: "environment" } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false,
+        });
+      }
+      const facingMode = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+      if (facingMode && facingMode !== "environment") {
+        stream.getTracks().forEach((track) => track.stop());
+        throw new Error("The active camera is not the rear camera.");
+      }
+      cameraStreamRef.current = stream;
+      cameraOpenRef.current = true;
+      setIsCameraOpen(true);
+    } catch (cameraAccessError) {
+      console.error("Staff map rear camera access failed:", cameraAccessError);
+      setCameraError(translate("staff_dashboard.map_camera_access_error"));
+    }
+  };
+
+  const captureRearPhoto = async () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!video?.videoWidth || !video.videoHeight || !canvas || !context) {
+      setCameraError(translate("staff_dashboard.map_camera_not_ready"));
+      return;
+    }
+
+    setIsCapturing(true);
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    try {
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.92)
+      );
+      if (!blob) {
+        setCameraError(translate("staff_dashboard.map_camera_capture_error"));
+        return;
+      }
+      const file = new File([blob], `work-photo-${Date.now()}.jpg`, {
+        type: "image/jpeg",
+      });
+      if (addPhoto(file) && photosRef.current.length >= STAFF_MAP_MAX_WORK_PHOTOS) {
+        stopRearCamera();
+      }
+    } catch (captureError) {
+      console.error("Staff map work photo capture failed:", captureError);
+      setCameraError(translate("staff_dashboard.map_camera_capture_error"));
+    } finally {
+      setIsCapturing(false);
+    }
+  };
+
+  const submitWorkPhotos = async (event) => {
+    event.preventDefault();
+    if (photosRef.current.length === 0) {
       setError(translate("staff_dashboard.map_after_photo_required"));
       return;
     }
-    setSaving(true);
+
+    const complaintId = complaint.id || complaint._id;
+    if (!complaintId) {
+      setError(translate("staff_dashboard.map_complaint_not_found"));
+      return;
+    }
+
+    setIsSaving(true);
     setError("");
-    setSuccess("");
     try {
-      await onSubmitWork(complaint.id, afterPhoto);
-      setSuccess(translate("staff_dashboard.map_verification_sent"));
+      const photoUrls = [];
+      for (const photo of photosRef.current) {
+        let publicUrl = photo.publicUrl;
+        if (!publicUrl) {
+          const uploaded = await uploadDashboardPhoto(photo.file);
+          if (typeof uploaded.publicUrl !== "string" || !uploaded.publicUrl.trim()) {
+            throw new Error(translate("staff_dashboard.map_upload_error"));
+          }
+          publicUrl = uploaded.publicUrl;
+          const nextPhotos = photosRef.current.map((currentPhoto) =>
+            currentPhoto.id === photo.id
+              ? { ...currentPhoto, publicUrl }
+              : currentPhoto
+          );
+          photosRef.current = nextPhotos;
+          setPhotos(nextPhotos);
+        }
+        photoUrls.push(publicUrl);
+      }
+      await onSubmitWork(complaintId, photoUrls);
+      closeForm(true);
     } catch (submitError) {
+      console.error("Failed to submit staff map work photos:", submitError);
       setError(submitError.message || translate("staff_dashboard.map_verification_send_error"));
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
 
+  if (["verified", "resolved", "closed", "under verification", "under review", "submitted"].includes(status)) {
+    return null;
+  }
+
+  const formDialog = isFormOpen && formPortalContainer
+    ? createPortal(
+        <div
+          ref={formOverlayRef}
+          className={`sd-map-work-form-overlay${formPortalContainer !== document.body ? " is-map-fullscreen" : ""}`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <form
+            className="sd-map-work-form"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sd-map-work-form-title"
+            onSubmit={submitWorkPhotos}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="sd-map-work-form-header">
+              <h2 id="sd-map-work-form-title">
+                {translate("staff_dashboard.map_work_photo_form_title")}
+              </h2>
+              <button
+                type="button"
+                className="sd-map-work-form-close"
+                onClick={() => closeForm()}
+                disabled={isSaving}
+                aria-label={translate("staff_dashboard.map_close_form")}
+              >
+                ×
+              </button>
+            </header>
+
+            <section className="sd-map-work-form-fields">
+              <div className="sd-map-work-form-field">
+                <label htmlFor={`staff-work-complaint-${complaint.id}`}>
+                  {translate("staff_dashboard.map_complaint_number")}
+                </label>
+                <input
+                  id={`staff-work-complaint-${complaint.id}`}
+                  type="text"
+                  value={complaint.complaintNumber || "—"}
+                  readOnly
+                />
+              </div>
+              <div className="sd-map-work-form-field">
+                <label htmlFor={`staff-work-name-${complaint.id}`}>
+                  {translate("staff_dashboard.map_staff_name")}
+                </label>
+                <input
+                  id={`staff-work-name-${complaint.id}`}
+                  type="text"
+                  value={displayedStaffName}
+                  readOnly
+                />
+              </div>
+              <div className="sd-map-work-form-field">
+                {hasCoordinates && (
+                  <div
+                    className="sd-map-work-form-map"
+                    role="region"
+                    aria-label={translate("staff_dashboard.map_pin_location")}
+                  >
+                    <MapContainer
+                      center={mapPosition}
+                      zoom={14}
+                      zoomSnap={0.05}
+                      scrollWheelZoom
+                      touchZoom
+                      doubleClickZoom
+                      dragging
+                      zoomControl={false}
+                      keyboard
+                    >
+                      {mapTypeId === "satellite" ? (
+                        <>
+                          <TileLayer
+                            attribution="Tiles &copy; Esri"
+                            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                          />
+                          <TileLayer
+                            attribution="Labels &copy; Esri"
+                            url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+                          />
+                        </>
+                      ) : (
+                        <TileLayer
+                          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        />
+                      )}
+                      {boundaryGeoJson && (
+                        <GeoJSON
+                          data={boundaryGeoJson}
+                          style={{
+                            color: "#d21919",
+                            opacity: 1,
+                            weight: 3,
+                            fillOpacity: 0,
+                          }}
+                          interactive={false}
+                        />
+                      )}
+                      <Marker
+                        position={mapPosition}
+                        icon={workPhotoMarkerIcon}
+                        title={translate("staff_dashboard.map_pin_location")}
+                        eventHandlers={workPhotoMarkerEvents}
+                      />
+                      <StaffWorkPhotoMapBounds
+                        boundaryGeoJson={boundaryGeoJson}
+                        position={mapPosition}
+                      />
+                      <StaffWorkPhotoMapControls
+                        mapTypeId={mapTypeId}
+                        onMapTypeChange={setMapTypeId}
+                        translate={translate}
+                      />
+                    </MapContainer>
+                  </div>
+                )}
+                {!hasCoordinates && locationValue && (
+                  <div className="sd-map-work-form-location-fallback">
+                    {locationValue}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section
+              className={`sd-map-work-form-photos${photos.length > 0 ? " has-photos" : " is-empty"}`}
+            >
+              <h3>{translate("staff_dashboard.map_upload_work_photo")}</h3>
+              <div className="sd-map-work-form-photo-actions">
+                <button
+                  type="button"
+                  onClick={openRearCamera}
+                  disabled={
+                    isSaving ||
+                    isCapturing ||
+                    photos.length >= STAFF_MAP_MAX_WORK_PHOTOS
+                  }
+                >
+                  {translate("staff_dashboard.map_open_camera")}
+                </button>
+                <button
+                  type="button"
+                  className="sd-map-work-form-secondary"
+                  onClick={openFilePicker}
+                  disabled={isSaving || photos.length >= STAFF_MAP_MAX_WORK_PHOTOS}
+                >
+                  {translate("staff_dashboard.map_choose_photos")}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  multiple
+                  onChange={handleFileSelection}
+                  disabled={isSaving || photos.length >= STAFF_MAP_MAX_WORK_PHOTOS}
+                  hidden
+                />
+              </div>
+
+              {photos.length > 0 && (
+                <div className="sd-map-work-form-photo-grid">
+                  {photos.map((photo, index) => (
+                    <div className="sd-map-work-form-photo-card" key={photo.id}>
+                      <img
+                        src={photo.preview}
+                        alt={translate("staff_dashboard.map_after_work_photo")}
+                      />
+                      <span>
+                        {translate("staff_dashboard.map_photo_number", {
+                          number: index + 1,
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(photo.id)}
+                        disabled={isSaving}
+                        aria-label={translate("staff_dashboard.map_remove_photo", {
+                          number: index + 1,
+                        })}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {error && <small className="sd-map-work-error" role="alert">{error}</small>}
+              {cameraError && !isCameraOpen && (
+                <small className="sd-map-work-error" role="alert">{cameraError}</small>
+              )}
+            </section>
+
+            <footer className="sd-map-work-form-footer">
+              <button
+                type="submit"
+                className="sd-map-work-form-submit"
+                disabled={isSaving || photos.length === 0}
+              >
+                {isSaving
+                  ? translate("staff_dashboard.map_sending")
+                  : translate("staff_dashboard.map_send_verification")}
+                {!isSaving && <span aria-hidden="true">→</span>}
+              </button>
+            </footer>
+          </form>
+
+          {isCameraOpen && (
+            <div
+              className="sd-map-work-camera-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label={translate("staff_dashboard.map_camera_title")}
+            >
+              <div className="sd-map-work-camera-topbar">
+                <button type="button" onClick={stopRearCamera}>
+                  {translate("staff_dashboard.map_cancel_upload")}
+                </button>
+                <span>{translate("staff_dashboard.map_camera_title")}</span>
+              </div>
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                aria-label={translate("staff_dashboard.map_camera_title")}
+              />
+              <canvas ref={canvasRef} hidden />
+              {cameraError && (
+                <div className="sd-map-work-camera-error" role="alert">
+                  {cameraError}
+                </div>
+              )}
+              <div className="sd-map-work-camera-controls">
+                <span>
+                  {translate("staff_dashboard.map_photo_count", {
+                    count: photos.length,
+                    max: STAFF_MAP_MAX_WORK_PHOTOS,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  className="sd-map-work-camera-shutter"
+                  onClick={captureRearPhoto}
+                  disabled={
+                    isCapturing ||
+                    photos.length >= STAFF_MAP_MAX_WORK_PHOTOS
+                  }
+                  aria-label={translate("staff_dashboard.map_take_photo")}
+                >
+                  <span />
+                </button>
+                <span aria-hidden="true">📷</span>
+              </div>
+            </div>
+          )}
+        </div>,
+        formPortalContainer
+      )
+    : null;
+
   return (
-    <div className="sd-map-work-upload">
-      <label htmlFor={`staff-after-photo-${complaint.id}`}>
-        {translate("staff_dashboard.map_after_work_photo")}
-      </label>
-      <input
-        id={`staff-after-photo-${complaint.id}`}
-        type="file"
-        accept="image/*"
-        onChange={handlePhotoUpload}
-        disabled={uploading || saving}
-      />
-      {afterPhoto && (
-        <img src={toMediaUrl(afterPhoto)} alt={translate("staff_dashboard.map_after_work_photo")} />
-      )}
-      {error && <small className="sd-map-work-error" role="alert">{error}</small>}
-      {success && <small className="sd-map-work-success" role="status">{success}</small>}
-      <button type="button" onClick={submitForVerification} disabled={uploading || saving || !afterPhoto}>
-        {saving
-          ? translate("staff_dashboard.map_sending")
-          : translate("staff_dashboard.map_send_verification")}
-      </button>
-    </div>
+    <>
+      <div className="sd-map-work-upload" ref={uploadTriggerRef}>
+        <button
+          type="button"
+          className="sd-map-work-upload-trigger"
+          onClickCapture={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setError("");
+            setCameraError("");
+            setFormPortalContainer(resolveFormPortalContainer(event.currentTarget));
+            setIsFormOpen(true);
+            onFormOpenChange?.(true);
+          }}
+        >
+          {translate("staff_dashboard.map_upload_work_photo")}
+        </button>
+      </div>
+      {formDialog}
+    </>
   );
 };
 
@@ -161,6 +969,7 @@ const StaffDashboard = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const staffStages = t('lifecycle.staff_stages', { returnObjects: true });
+  const [mapClientId] = useState(getHomeMapClientId);
 
   const storedUser = getStoredUser();
   const [staff, setStaff] = useState({
@@ -473,7 +1282,7 @@ const StaffDashboard = () => {
       if (mapStatusFilter === "New") {
         return getComplaintMapPinType(complaint) === "open";
       }
-      if (mapStatusFilter === "Resolved") return ["resolved", "closed", "verified", "notified"].includes(String(complaint.status || "").trim().toLowerCase());
+      if (mapStatusFilter === "Resolved") return getComplaintMapPinType(complaint) === "resolved";
       if (mapStatusFilter === "Rejected") return isComplaintReworkRequested(complaint);
       return false;
     })
@@ -564,15 +1373,24 @@ const StaffDashboard = () => {
     } catch (error) { console.error("Failed to save work update:", error); throw error; }
   };
 
-  const handleSubmitMapWorkForVerification = async (complaintId, afterPhoto) => {
+  const handleSubmitMapWorkForVerification = async (complaintId, afterPhotos) => {
     const complaint = complaints.find((item) => String(item.id) === String(complaintId));
     if (!complaint) throw new Error(t("staff_dashboard.map_complaint_not_found"));
+    const completionPhotos = Array.isArray(afterPhotos) ? afterPhotos : [afterPhotos];
+    if (
+      completionPhotos.length < 1 ||
+      completionPhotos.length > STAFF_MAP_MAX_WORK_PHOTOS ||
+      completionPhotos.some((photo) => typeof photo !== "string" || !photo.trim())
+    ) {
+      throw new Error(t("staff_dashboard.map_after_photo_required"));
+    }
     const result = await updateDashboardComplaint(complaintId, {
       status: "Under Verification",
       inspection: {
         ...(complaint.inspection || {}),
         completionDate: new Date().toISOString(),
-        completionPhoto: afterPhoto,
+        completionPhoto: completionPhotos[0],
+        completionPhotos,
       },
     });
     applyComplaintUpdate(complaintId, result.complaint);
@@ -588,6 +1406,7 @@ const StaffDashboard = () => {
         ...(complaint.inspection || {}),
         completionDate: new Date().toISOString(),
         completionPhoto: reworkData.afterPhoto,
+        completionPhotos: reworkData.afterPhoto ? [reworkData.afterPhoto] : [],
         actionTaken: reworkData.actionTaken,
       },
     });
@@ -608,6 +1427,7 @@ const StaffDashboard = () => {
         ...(complaint.inspection || {}),
         completionDate: new Date().toISOString(),
         completionPhoto: workData.afterPhoto,
+        completionPhotos: workData.afterPhoto ? [workData.afterPhoto] : [],
         actionTaken: workData.actionTaken,
       },
     });
@@ -944,6 +1764,8 @@ const StaffDashboard = () => {
                     center={staffMapCenter}
                     boundaryGeoJson={boundaryGeoJson}
                     mapClassName="sd-complaints-map"
+                    detailedHomePopups
+                    mapClientId={mapClientId}
                     translate={t}
                     reportedRange={mapReportedRange}
                     onReportedRangeChange={setMapReportedRange}
@@ -954,12 +1776,15 @@ const StaffDashboard = () => {
                       setMapStatusFilter("All");
                       setMapReportedRange("all");
                     }}
-                    renderPopupActions={(complaint) => (
+                    renderPopupActions={(complaint, onFormOpenChange) => (
                       <StaffMapWorkUpload
                         key={`${complaint.id}-staff-work-upload`}
                         complaint={complaint}
                         onSubmitWork={handleSubmitMapWorkForVerification}
+                        onFormOpenChange={onFormOpenChange}
                         translate={t}
+                        staffName={staff.name}
+                        boundaryGeoJson={boundaryGeoJson}
                       />
                     )}
                   />

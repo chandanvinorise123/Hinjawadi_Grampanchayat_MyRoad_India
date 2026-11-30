@@ -522,7 +522,7 @@ const VerifierDashboard = () => {
       if (mapStatusFilter === "New") {
         return complaint.status === "pending" && getComplaintMapPinType(complaint) === "open";
       }
-      if (mapStatusFilter === "Resolved") return ["resolved", "notified"].includes(complaint.status);
+      if (mapStatusFilter === "Resolved") return getComplaintMapPinType(complaint) === "resolved";
       if (mapStatusFilter === "Rejected") return isComplaintReworkRequested(complaint);
       return false;
     })
@@ -1218,6 +1218,7 @@ const VerifierDashboard = () => {
               center={defaultMapCenter}
               boundaryGeoJson={boundaryGeoJson}
               mapClassName="vd-complaints-map"
+              detailedHomePopups
               translate={t}
               staffOptions={staffOptions}
               staffLoadError={staffLoadError}

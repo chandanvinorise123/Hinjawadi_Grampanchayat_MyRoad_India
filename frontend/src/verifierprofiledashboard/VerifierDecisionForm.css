@@ -75,3 +75,49 @@
   background-repeat: repeat, no-repeat;
   border-color: #d4e3f3;
 }
+
+.map-dashboard-complaint-dialog .vdf-panel {
+  margin: 6px 0;
+  padding: 9px;
+}
+
+.map-dashboard-complaint-dialog .vdf-panel h4 {
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.map-dashboard-complaint-dialog .vdf-panel label {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.map-dashboard-complaint-dialog .vdf-panel textarea {
+  height: 58px;
+  min-height: 58px;
+  margin-top: 3px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.map-dashboard-complaint-dialog .vdf-actions {
+  justify-content: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.map-dashboard-complaint-dialog .vdf-actions button {
+  padding: 6px 10px;
+  font-size: 11px;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.map-dashboard-complaint-dialog .vdf-actions button:hover:not(:disabled) {
+  background: #0b5b45;
+  box-shadow: 0 4px 10px rgba(11, 91, 69, 0.22);
+  transform: translateY(-1px);
+}
+
+.map-dashboard-complaint-dialog .vdf-actions button:focus-visible {
+  outline: 3px solid rgba(11, 91, 69, 0.28);
+  outline-offset: 2px;
+}

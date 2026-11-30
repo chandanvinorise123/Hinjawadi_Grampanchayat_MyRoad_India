@@ -19,7 +19,9 @@ export const markerGlyphForComplaint = (complaint = {}) => {
 
 export const getComplaintMapPinType = (complaint = {}) => {
   const status = String(complaint.status || "").trim().toLowerCase();
-  if (["resolved", "closed"].includes(status)) return "resolved";
+  if (["resolved", "closed", "verified", "notified"].includes(status)) {
+    return "resolved";
+  }
   if (
     complaint.assignedStaff ||
     complaint.assignedStaffId ||

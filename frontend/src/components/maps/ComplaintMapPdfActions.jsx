@@ -32,6 +32,7 @@ const ComplaintMapPdfActions = ({
   onShareMarathiPdf,
   generatingId = "",
   translate = (key) => key,
+  showMarathiPdf = true,
 }) => {
   const [error, setError] = useState("");
   const [shareNotice, setShareNotice] = useState("");
@@ -88,15 +89,17 @@ const ComplaintMapPdfActions = ({
         <DownloadIcon />
         {generatingId === complaintId ? "..." : "EN PDF"}
       </button>
-      <button
-        type="button"
-        disabled={isGenerating}
-        aria-label={`Download Marathi PDF for ${complaint?.complaintNumber || "complaint"}`}
-        onClick={() => generate("mr")}
-      >
-        <DownloadIcon />
-        {generatingId === complaintId ? "..." : "मराठी PDF"}
-      </button>
+      {showMarathiPdf && (
+        <button
+          type="button"
+          disabled={isGenerating}
+          aria-label={`Download Marathi PDF for ${complaint?.complaintNumber || "complaint"}`}
+          onClick={() => generate("mr")}
+        >
+          <DownloadIcon />
+          {generatingId === complaintId ? "..." : "मराठी PDF"}
+        </button>
+      )}
       {onShareMarathiPdf && (
         <button
           className="whatsapp-share-button"

@@ -1889,6 +1889,7 @@ const CitizenDashboard = () => {
                 <DashboardComplaintsMap
                   complaints={dashboardMapComplaints}
                   translate={t}
+                  mapScopedOverlay
                 />
               </div>
             ) : (

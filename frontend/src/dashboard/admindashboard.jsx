@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -49,6 +49,7 @@ const matchesMapStatusFilter = (complaint, status) => {
       !isComplaintAwaitingVerification(complaint) &&
       !isComplaintReworkRequested(complaint);
   }
+  if (status === "Resolved") return getComplaintMapPinType(complaint) === "resolved";
   return complaint.status === status;
 };
 const priorityOptions = ["Critical", "Urgent", "Normal"];
@@ -1525,7 +1526,7 @@ export const generateComplaintPdf = async (complaint, language, { download = tru
       { url }
     );
   };
-  addCanvasLink(logoBounds, "https://myroadindia.com/");
+  addCanvasLink(logoBounds, appHomeUrl);
   addCanvasLink(mapLinkBounds, pdfViewerUrl.toString());
   if (mapsUrl) {
     addCanvasLink(mapBounds, mapsUrl);
@@ -1645,6 +1646,7 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
   // FIX: removed unused `setSearchParams`
   const [searchParams] = useSearchParams();
+  const mapFocusComplaintId = searchParams.get("complaintId") || "";
 
   const storedAdmin = getStoredUser();
   const [admin, setAdmin] = useState({
@@ -1686,7 +1688,7 @@ const AdminDashboard = () => {
   const [complaints, setComplaints] = useState([]); const [complaintsLoading, setComplaintsLoading] = useState(true);
   const [boundaryGeoJson, setBoundaryGeoJson] = useState(null); const [boundaryError, setBoundaryError] = useState(false);
   const [assignmentSavingKey, setAssignmentSavingKey] = useState(""); const [assignmentError, setAssignmentError] = useState("");
-  const [selectedId, setSelectedId] = useState(searchParams.get("complaintId") || null);
+  const [selectedId, setSelectedId] = useState(mapFocusComplaintId || null);
   const [notificationFeed, setNotificationFeed] = useState([]);
   const [mapStatusFilter, setMapStatusFilter] = useState("All");
   const [mapReportedRange, setMapReportedRange] = useState("all");
@@ -1713,14 +1715,17 @@ const AdminDashboard = () => {
   const [pdfGeneratingId, setPdfGeneratingId] = useState("");
   const [pdfMessage, setPdfMessage] = useState({ type: "", text: "" });
 
-  const closeAllViews = () => {
+  const closeAllViews = useCallback(() => {
     setShowProfile(false); setShowAdminManagement(false); setShowComplaintManagement(false); setShowComplaintVerification(false);
     setShowComplaintDetails(false); setShowStaffMonitoring(false); setShowCompletedWork(false); setShowReports(false);
     setShowStaffVerifierProfile(false); setShowNotificationMonitoring(false);
-  };
+  }, []);
   const openView = (setter) => { closeAllViews(); setter(true); };
   const selectView = (view, setter) => { setActiveNav(view); openView(setter); };
-  const returnToDashboard = () => { closeAllViews(); setActiveNav("dashboard"); };
+  const returnToDashboard = useCallback(() => {
+    closeAllViews();
+    setActiveNav("dashboard");
+  }, [closeAllViews]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1764,6 +1769,44 @@ const AdminDashboard = () => {
     selectView("profile", setShowProfile); navigate(location.pathname, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, location.pathname, navigate]);
+
+  useEffect(() => {
+    if (!mapFocusComplaintId) return;
+    returnToDashboard();
+    setMapStatusFilter("All");
+    setMapReportedRange("all");
+  }, [mapFocusComplaintId, returnToDashboard]);
+
+  useEffect(() => {
+    if (
+      !mapFocusComplaintId ||
+      complaintsLoading ||
+      showReports ||
+      activeNav !== "dashboard"
+    ) {
+      return undefined;
+    }
+    const targetComplaint = complaints.find((complaint) =>
+      [complaint.id, complaint._id, complaint.complaintNumber].some(
+        (id) => id && String(id) === String(mapFocusComplaintId)
+      )
+    );
+    if (!targetComplaint) return undefined;
+
+    setSelectedId(
+      String(
+        targetComplaint.id ||
+          targetComplaint._id ||
+          targetComplaint.complaintNumber
+      )
+    );
+    const frameId = window.requestAnimationFrame(() => {
+      document
+        .getElementById("map-dashboard")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [activeNav, complaints, complaintsLoading, mapFocusComplaintId, showReports]);
 
   useEffect(() => { if (complaintNavKeys.includes(activeNav)) setComplaintsMenuOpen(true); }, [activeNav]);
 
@@ -2600,6 +2643,7 @@ const AdminDashboard = () => {
               complaints={filteredMapComplaints}
               center={defaultCenter}
               boundaryGeoJson={boundaryGeoJson}
+              detailedHomePopups
               translate={t}
               staffOptions={adminStaffOptions}
               staffLoadError={usersLoadError}
@@ -2618,6 +2662,7 @@ const AdminDashboard = () => {
               onMapStatusFilterChange={setMapStatusFilter}
               statusOptions={statusOptions}
               onResetFilters={resetMapFilters}
+              focusComplaintId={mapFocusComplaintId}
             />
 
             {missingCoordinateCount > 0 && (

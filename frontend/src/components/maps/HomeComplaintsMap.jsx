@@ -5,24 +5,9 @@ import "./ComplaintLocationMap.css";
 import { API_BASE_URL, toMediaUrl } from "../../utils/dashboardApi";
 import { getHomeComplaintMapPinType } from "./homeComplaintMapPinType";
 import { filterHomeComplaints } from "./homeComplaintMapFilters";
+import getHomeMapClientId from "../../utils/homeMapClientId";
 
 const DEFAULT_CENTER = { lat: 18.5913, lng: 73.7389 };
-
-const getHomeMapClientId = () => {
-  try {
-    const storedId = window.localStorage.getItem("homeMapClientId");
-    if (storedId) return storedId;
-
-    const clientId = window.crypto?.randomUUID
-      ? window.crypto.randomUUID()
-      : `map-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    window.localStorage.setItem("homeMapClientId", clientId);
-    return clientId;
-  } catch (error) {
-    console.error("Unable to persist map visitor ID:", error);
-    return null;
-  }
-};
 
 const HomeComplaintsMap = ({ t, fullPage = false }) => {
   const navigate = useNavigate();
@@ -187,20 +172,22 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
     >
       <div className="home-map-heading">
         <h2>{t("home.liveComplaintMap")}</h2>
-        <div className="home-map-legend">
-          <span>
-            <i className="home-map-legend-pin open" />
-            {t("home.mapOpenIssues")} ({pinCounts.open})
-          </span>
-          <span>
-            <i className="home-map-legend-pin assigned" />
-            {t("home.mapAssignedIssues")} ({pinCounts.assigned})
-          </span>
-          <span>
-            <i className="home-map-legend-pin resolved" />
-            {t("home.mapResolvedIssues")} ({pinCounts.resolved})
-          </span>
-        </div>
+        {fullPage && (
+          <div className="home-map-legend">
+            <span>
+              <i className="home-map-legend-pin open" />
+              {t("home.mapOpenIssues")} ({pinCounts.open})
+            </span>
+            <span>
+              <i className="home-map-legend-pin assigned" />
+              {t("home.mapAssignedIssues")} ({pinCounts.assigned})
+            </span>
+            <span>
+              <i className="home-map-legend-pin resolved" />
+              {t("home.mapResolvedIssues")} ({pinCounts.resolved})
+            </span>
+          </div>
+        )}
       </div>
       {loadError && (
         <p className="home-map-message" role="alert">
@@ -245,6 +232,8 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
         popupExpanded={fullPage}
         selectedComplaintId={selectedComplaintId}
         clientId={clientId}
+        showZoomControl={fullPage}
+        showPinIndicators={!fullPage}
         reportedRange={reportedRange}
         onReportedRangeChange={setReportedRange}
         statusFilter={statusFilter}

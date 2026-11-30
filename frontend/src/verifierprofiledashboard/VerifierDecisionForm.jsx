@@ -2,15 +2,22 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./VerifierDecisionForm.css";
 
-const VerifierDecisionForm = ({ complaint, onVerify, onComplete }) => {
+const getCurrentLocalDateTime = () => {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 16);
+};
+
+const VerifierDecisionForm = ({
+  complaint,
+  onVerify,
+  onComplete,
+  showVerificationDateTime = true,
+}) => {
   const { t } = useTranslation(); // ✅ ADDED
 
   const [remarks, setRemarks] = useState("");
-  const [dateTime, setDateTime] = useState(() => {
-    const now = new Date();
-    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-    return now.toISOString().slice(0, 16);
-  });
+  const [dateTime, setDateTime] = useState(getCurrentLocalDateTime);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -35,7 +42,10 @@ const VerifierDecisionForm = ({ complaint, onVerify, onComplete }) => {
       setError(t('verifier_decision_form.error_remarks_required'));
       return;
     }
-    if (!dateTime) {
+    const submittedDateTime = showVerificationDateTime
+      ? dateTime
+      : getCurrentLocalDateTime();
+    if (!submittedDateTime) {
       setError(t('verifier_decision_form.error_datetime_required'));
       return;
     }
@@ -43,7 +53,12 @@ const VerifierDecisionForm = ({ complaint, onVerify, onComplete }) => {
     setSaving(true);
     setError("");
     try {
-      const updatedComplaint = await onVerify(complaint, status, remarks.trim(), dateTime);
+      const updatedComplaint = await onVerify(
+        complaint,
+        status,
+        remarks.trim(),
+        submittedDateTime
+      );
       setRemarks("");
       onComplete?.(updatedComplaint);
     } catch (saveError) {
@@ -74,14 +89,16 @@ const VerifierDecisionForm = ({ complaint, onVerify, onComplete }) => {
             : t('verifier_decision_form.placeholder_completion')}
         />
       </label>
-      <label>
-        {isAwaitingVerification ? t('verifier_decision_form.label_datetime_awaiting') : t('verifier_decision_form.label_datetime_completion')}
-        <input
-          type="datetime-local"
-          value={dateTime}
-          onChange={(event) => setDateTime(event.target.value)}
-        />
-      </label>
+      {showVerificationDateTime && (
+        <label>
+          {isAwaitingVerification ? t('verifier_decision_form.label_datetime_awaiting') : t('verifier_decision_form.label_datetime_completion')}
+          <input
+            type="datetime-local"
+            value={dateTime}
+            onChange={(event) => setDateTime(event.target.value)}
+          />
+        </label>
+      )}
       <div className="vdf-actions">
         {isAwaitingVerification ? (
           <>

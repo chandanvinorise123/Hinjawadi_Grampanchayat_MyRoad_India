@@ -351,7 +351,9 @@ const Home = () => {
     "(prefers-reduced-motion: reduce)"
   ).matches;
 
-  const [trackId, setTrackId] = useState("");
+  const [trackId, setTrackId] = useState(
+    String(location.state?.trackComplaintNumber || "")
+  );
   const [currentSlide, setCurrentSlide] = useState(0);
   const [tvPlaying, setTvPlaying] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -367,6 +369,21 @@ const Home = () => {
 
   // Gallery lightbox
   const [lightboxIndex, setLightboxIndex] = useState(null);
+
+  useEffect(() => {
+    if (!location.state?.trackComplaintNumber) return undefined;
+
+    const frameId = window.requestAnimationFrame(() => {
+      document
+        .getElementById("home-complaint-tracker")
+        ?.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "center",
+        });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [location.state?.trackComplaintNumber, prefersReducedMotion]);
 
   useEffect(() => {
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
