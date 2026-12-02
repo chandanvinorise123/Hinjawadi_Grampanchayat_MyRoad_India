@@ -202,7 +202,7 @@ const MyComplaints = ({ complaints, onBack, onDelete }) => {
                     <td>
                       <div className="cdp-mc-category">
                         <span className="cdp-mc-cat-dot" style={{ background: colorForCategory(c.category) }}></span>
-                        {c.category}
+                        {t(c.category, { defaultValue: c.category })}
                       </div>
                     </td>
                     <td className="cdp-mc-mono">{c.date}</td>
@@ -246,7 +246,7 @@ const MyComplaints = ({ complaints, onBack, onDelete }) => {
             </div>
             <div className="cdp-mc-modal-body">
               <div className="cdp-mc-modal-info-grid">
-                <div className="cdp-mc-info-item"><span>{t('my_complaints.modal_category')}</span><b>{selectedComplaint.category}</b></div>
+                <div className="cdp-mc-info-item"><span>{t('my_complaints.modal_category')}</span><b>{t(selectedComplaint.category, { defaultValue: selectedComplaint.category })}</b></div>
                 <div className="cdp-mc-info-item"><span>{t('my_complaints.modal_date_submitted')}</span><b>{selectedComplaint.date}</b></div>
                 <div className="cdp-mc-info-item"><span>{t('my_complaints.modal_location')}</span><b>{selectedComplaint.location}</b></div>
                 <div className="cdp-mc-info-item">
@@ -278,7 +278,13 @@ const MyComplaints = ({ complaints, onBack, onDelete }) => {
                 <h4>ℹ️ {t('my_complaints.modal_additional')}</h4>
                 <div className="cdp-mc-detail-row">
                   <span>{t('my_complaints.modal_specific_issue')}:</span>
-                  <strong>{selectedComplaint.issue || selectedComplaint.issueType || t('my_complaints.general_issue')}</strong>
+                  <strong>
+                    {selectedComplaint.issue || selectedComplaint.issueType
+                      ? t(selectedComplaint.issue || selectedComplaint.issueType, {
+                          defaultValue: selectedComplaint.issue || selectedComplaint.issueType,
+                        })
+                      : t('my_complaints.general_issue')}
+                  </strong>
                 </div>
               </div>
             </div>

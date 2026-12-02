@@ -418,14 +418,29 @@ const TrackComplaint = ({
                 <div className="cdp-tc-info-item">
                   <span>{t("trackComplaint.category")}</span>
                   <b>
-                    {trackedComplaint.category ||
-                      t("trackComplaint.notAvailable")}
+                    {trackedComplaint.category
+                      ? t(trackedComplaint.category, {
+                          defaultValue: trackedComplaint.category,
+                        })
+                      : t("trackComplaint.notAvailable")}
                   </b>
                 </div>
 
                 <div className="cdp-tc-info-item">
                   <span>{t("trackComplaint.specificIssue")}</span>
-                  <b>{trackedComplaint.issue}</b>
+                  <b>
+                    {trackedComplaint.issue || trackedComplaint.issueType
+                      ? t(
+                          trackedComplaint.issue ||
+                            trackedComplaint.issueType,
+                          {
+                            defaultValue:
+                              trackedComplaint.issue ||
+                              trackedComplaint.issueType,
+                          }
+                        )
+                      : t("trackComplaint.notAvailable")}
+                  </b>
                 </div>
 
                 <div className="cdp-tc-info-item">

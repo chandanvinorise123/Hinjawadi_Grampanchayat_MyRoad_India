@@ -246,6 +246,13 @@ const AssignedComplaints = ({
       : priority;
   };
 
+  const translateIssueOrCategory = (complaint) => {
+    const value = complaint?.issue || complaint?.issueType || complaint?.category;
+    return value
+      ? t(value, { defaultValue: value })
+      : t("assignedComplaints.notAvailable");
+  };
+
   // Close the details modal when Escape is pressed.
   useEffect(() => {
     const handleEscape = (event) => {
@@ -482,9 +489,7 @@ const AssignedComplaints = ({
                             background: getCategoryColor(complaint.category),
                           }}
                         />
-                        {complaint.issue ||
-                          complaint.category ||
-                          t("assignedComplaints.notAvailable")}
+                        {translateIssueOrCategory(complaint)}
                       </div>
                     </td>
 

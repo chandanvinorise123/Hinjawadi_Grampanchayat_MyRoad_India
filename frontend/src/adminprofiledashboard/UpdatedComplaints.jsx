@@ -142,8 +142,8 @@ const UpdatedComplaints = ({
               <div><dt>{t('updated_complaints.citizen')}</dt><dd>{selectedRecord.complaint.citizenName || t('updated_complaints.guest')}</dd></div>
               <div><dt>{t('updated_complaints.contact')}</dt><dd>{selectedRecord.complaint.citizenContact || selectedRecord.complaint.citizenMobile || notRecorded}</dd></div>
               <div><dt>{t('updated_complaints.email')}</dt><dd>{selectedRecord.complaint.citizenEmail || selectedRecord.complaint.citizenProfile?.email || notRecorded}</dd></div>
-              <div><dt>{t('updated_complaints.category')}</dt><dd>{selectedRecord.complaint.category || notRecorded}</dd></div>
-              <div><dt>{t('updated_complaints.issue')}</dt><dd>{selectedRecord.complaint.issue || selectedRecord.complaint.issueType || notRecorded}</dd></div>
+              <div><dt>{t('updated_complaints.category')}</dt><dd>{selectedRecord.complaint.category ? t(selectedRecord.complaint.category, { defaultValue: selectedRecord.complaint.category }) : notRecorded}</dd></div>
+              <div><dt>{t('updated_complaints.issue')}</dt><dd>{selectedRecord.complaint.issue || selectedRecord.complaint.issueType ? t(selectedRecord.complaint.issue || selectedRecord.complaint.issueType, { defaultValue: selectedRecord.complaint.issue || selectedRecord.complaint.issueType }) : notRecorded}</dd></div>
               <div><dt>{t('updated_complaints.location')}</dt><dd>{typeof selectedRecord.complaint.location === "string" ? selectedRecord.complaint.location : selectedRecord.complaint.location?.address || notRecorded}</dd></div>
               <div><dt>{t('updated_complaints.priority')}</dt><dd>{selectedRecord.complaint.priority || t('updated_complaints.normal')}</dd></div>
               <div><dt>{t('updated_complaints.current_status')}</dt><dd>{selectedRecord.complaint.status || notRecorded}</dd></div>
@@ -246,7 +246,13 @@ const UpdatedComplaints = ({
                     <td className="uc-mono">{complaint.complaintNumber || t('updated_complaints.na')}</td>
                     <td>{complaint.citizenName || t('updated_complaints.guest')}</td>
                     <td>
-                      <strong>{complaint.issue || complaint.issueType || complaint.category || t('updated_complaints.complaint')}</strong>
+                      <strong>
+                        {complaint.issue || complaint.issueType || complaint.category
+                          ? t(complaint.issue || complaint.issueType || complaint.category, {
+                              defaultValue: complaint.issue || complaint.issueType || complaint.category,
+                            })
+                          : t('updated_complaints.complaint')}
+                      </strong>
                       <small>{typeof complaint.location === "string" ? complaint.location : complaint.location?.address || t('updated_complaints.location_not_recorded')}</small>
                     </td>
                     <td><span className="uc-actor-badge">{latestUpdate.actor}</span></td>

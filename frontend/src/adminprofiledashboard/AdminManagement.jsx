@@ -21,6 +21,25 @@ const AdminManagement = ({ onBack }) => {
   const [newCategory, setNewCategory] = useState({ name: "", description: "", isActive: true });
   const [newQR, setNewQR] = useState({ code: "", location: "", isActive: true });
 
+  const translateStatus = (status) => {
+    const statusKeys = {
+      new: "statusNew",
+      pending: "statusPending",
+      assigned: "statusAssigned",
+      "under action": "statusUnderAction",
+      rejected: "statusRejected",
+      verified: "statusVerified",
+      resolved: "statusResolved",
+      closed: "statusClosed",
+      "in progress": "statusInProgress",
+      "under review": "statusUnderReview",
+      "work completed": "statusWorkCompleted",
+      "under verification": "statusUnderVerification",
+    };
+    const key = statusKeys[String(status || "").trim().toLowerCase()];
+    return key ? t(`assignedComplaints.${key}`, { defaultValue: status }) : status;
+  };
+
   const showMessage = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: "", text: "" }), 3000);
@@ -486,10 +505,10 @@ const AdminManagement = ({ onBack }) => {
                 {activity.complaints && activity.complaints.map(c => (
                   <tr key={getId(c)}>
                     <td>{c.complaintNumber}</td>
-                    <td>{c.category}</td>
+                    <td>{t(c.category || "admin_management.activity.category_not_specified", { defaultValue: c.category || t("admin_management.activity.category_not_specified") })}</td>
                     <td>{c.location}</td>
                     <td>{c.date ? new Date(c.date).toLocaleDateString() : t('admin_management.activity.na')}</td>
-                    <td><span className="am-badge">{c.status}</span></td>
+                    <td><span className="am-badge">{translateStatus(c.status)}</span></td>
                   </tr>
                 ))}
               </tbody>

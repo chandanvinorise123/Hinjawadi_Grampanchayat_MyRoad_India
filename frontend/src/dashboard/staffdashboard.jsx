@@ -37,6 +37,7 @@ import getHomeMapClientId from "../utils/homeMapClientId";
 
 const stageTone = ["amber", "orange", "orange", "orange", "amber", "green"];
 const mapColors = ["#e07b1c", "#2e6cb0", "#1d8a5c", "#c1900a", "#cf4438", "#7a5c9e"];
+const STAFF_DASHBOARD_VIEW_KEY = "staffDashboardActiveView";
 
 const colorForCategory = (category) => {
   let hash = 0;
@@ -965,6 +966,41 @@ const StaffDashboard = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const staffStages = t('lifecycle.staff_stages', { returnObjects: true });
+  const translateStaffPriority = (priority) => {
+    const keys = {
+      Critical: "priorityCritical",
+      Urgent: "priorityUrgent",
+      Normal: "priorityNormal",
+      High: "priorityHigh",
+      Medium: "priorityMedium",
+      Low: "priorityLow",
+    };
+    const key = keys[String(priority || "").trim()];
+    return key
+      ? t(`assignedComplaints.${key}`, { defaultValue: priority })
+      : priority;
+  };
+  const translateStaffTableStatus = (status) => {
+    const normalized = String(status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
+    const statusKeys = {
+      new: "statusNew",
+      pending: "statusPending",
+      assigned: "statusAssigned",
+      "under action": "statusAssigned",
+      "in progress": "statusInProgress",
+      "under review": "statusUnderReview",
+      "under verification": "statusUnderVerification",
+      "work completed": "statusWorkCompleted",
+      verified: "statusVerified",
+      resolved: "statusResolved",
+      closed: "statusClosed",
+      rejected: "statusRejected",
+    };
+    const key = statusKeys[normalized];
+    return key
+      ? t(`assignedComplaints.${key}`, { defaultValue: status })
+      : status;
+  };
   const [mapClientId] = useState(getHomeMapClientId);
 
   const storedUser = getStoredUser();
@@ -999,7 +1035,11 @@ const StaffDashboard = () => {
   const [complaintsOpen, setComplaintsOpen] = useState(true);
 
   // Which sidebar item is currently selected (drives the highlight)
-  const [activeNav, setActiveNav] = useState("dashboard");
+  const [activeNav, setActiveNav] = useState(() => (
+    sessionStorage.getItem(STAFF_DASHBOARD_VIEW_KEY) === "notifications"
+      ? "notifications"
+      : "dashboard"
+  ));
 
   const [showProfile, setShowProfile] = useState(false);
   const [showAssignedComplaints, setShowAssignedComplaints] = useState(false);
@@ -1013,8 +1053,33 @@ const StaffDashboard = () => {
   const [showActionWorkManagement, setShowActionWorkManagement] = useState(false);
   const [showComplaintStatus, setShowComplaintStatus] = useState(false);
   const [showComplaintHistory, setShowComplaintHistory] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(
+    () => sessionStorage.getItem(STAFF_DASHBOARD_VIEW_KEY) === "notifications"
+  );
   const [notificationToOpen, setNotificationToOpen] = useState(null);
+
+  useEffect(() => {
+    const savedView = sessionStorage.getItem(STAFF_DASHBOARD_VIEW_KEY);
+    if (!savedView || savedView === "dashboard" || savedView === "notifications") return;
+
+    const viewRestorers = {
+      profile: [setShowProfile, "profile"],
+      new: [setShowNewComplaints, "new"],
+      my: [setShowAssignedComplaints, "my"],
+      action: [setShowActionWorkManagement, "action"],
+      completed: [setShowCompletedWork, "completed"],
+      rejected: [setShowRejectedComplaints, "rejected"],
+      history: [setShowComplaintHistory, "history"],
+      notifications: [setShowNotifications, "notifications"],
+      "physical-inspection": [setShowPhysicalInspection, "physical-inspection"],
+      "all-assigned": [setShowAllAssignedComplaints, "all-assigned"],
+    };
+    const restorer = viewRestorers[savedView];
+    if (!restorer) return;
+    closeAllViews();
+    restorer[0](true);
+    setActiveNav(restorer[1]);
+  }, []);
   const [showLocationMap, setShowLocationMap] = useState(false);
 
   // Close every sub-view
@@ -1042,6 +1107,7 @@ const StaffDashboard = () => {
   // Open a sub-view AND mark its sidebar item as active
   const selectView = (view, setter) => {
     setActiveNav(view);
+    sessionStorage.setItem(STAFF_DASHBOARD_VIEW_KEY, view);
     openView(setter);
   };
 
@@ -1049,6 +1115,7 @@ const StaffDashboard = () => {
   const returnToDashboard = () => {
     closeAllViews();
     setActiveNav("dashboard");
+    sessionStorage.removeItem(STAFF_DASHBOARD_VIEW_KEY);
   };
 
   useEffect(() => {
@@ -1264,7 +1331,7 @@ const StaffDashboard = () => {
   );
   const staffMapCenter = staffMapComplaints.length
     ? { lat: staffMapComplaints[0].lat, lng: staffMapComplaints[0].lng }
-    : null;
+    : { lat: 18.5913, lng: 73.7389 };
   const mapStatusOptions = ["All", "Assigned", "Under Verification", "Resolved", "Rejected"];
   const filteredStaffMapComplaints = useMemo(() => staffMapComplaints
     .filter((complaint) => {
@@ -1681,12 +1748,14 @@ const StaffDashboard = () => {
                         <td>
                           <div className="sd-cat">
                             <span className="sd-cat-dot" style={{ background: colorForCategory(c.category) }}></span>
-                            {c.issue}
+                            {t(c.issue || c.issueType || c.category || 'assignedComplaints.notAvailable', {
+                              defaultValue: c.issue || c.issueType || c.category || t('assignedComplaints.notAvailable'),
+                            })}
                           </div>
                         </td>
                         <td>{c.location || t('staff_dashboard.location_pending')}</td>
-                        <td><span className={`sd-badge sd-badge-${priorityTone[c.priority]}`}>{c.priority}</span></td>
-                        <td><span className={`sd-badge sd-badge-${stageTone[c.stage] || "navy"}`}>{getStaffDisplayStatus(c.status) || staffStages[c.stage] || t('staff_dashboard.unknown')}</span></td>
+                        <td><span className={`sd-badge sd-badge-${priorityTone[c.priority]}`}>{translateStaffPriority(c.priority)}</span></td>
+                        <td><span className={`sd-badge sd-badge-${stageTone[c.stage] || "navy"}`}>{translateStaffTableStatus(getStaffDisplayStatus(c.status)) || staffStages[c.stage] || t('staff_dashboard.unknown')}</span></td>
                         <td>{c.assignedStaff || t('staff_dashboard.not_assigned')}</td>
                         <td onClick={(e) => e.stopPropagation()}>
                           <div className="sd-row-actions">
@@ -1747,38 +1816,35 @@ const StaffDashboard = () => {
                 </div>
               )}
               <div className="sd-map-container">
-                {filteredStaffMapComplaints.length === 0 ? (
-                  <div className="sd-empty-note">{t('staff_dashboard.no_coordinates')}</div>
-                ) : (
-                  <AdminComplaintsMap
-                    complaints={filteredStaffMapComplaints}
-                    center={staffMapCenter}
-                    boundaryGeoJson={boundaryGeoJson}
-                    mapClassName="sd-complaints-map"
-                    detailedHomePopups
-                    mapClientId={mapClientId}
-                    translate={t}
-                    reportedRange={mapReportedRange}
-                    onReportedRangeChange={setMapReportedRange}
-                    mapStatusFilter={mapStatusFilter}
-                    onMapStatusFilterChange={setMapStatusFilter}
-                    statusOptions={mapStatusOptions}
-                    onResetFilters={() => {
-                      setMapStatusFilter("All");
-                      setMapReportedRange("all");
-                    }}
-                    renderPopupActions={(complaint) => (
-                      <StaffMapWorkUpload
-                        key={`${complaint.id}-staff-work-upload`}
-                        complaint={complaint}
-                        onSubmitWork={handleSubmitMapWorkForVerification}
-                        translate={t}
-                        staffName={staff.name}
-                        boundaryGeoJson={boundaryGeoJson}
-                      />
-                    )}
-                  />
-                )}
+                <AdminComplaintsMap
+                  complaints={filteredStaffMapComplaints}
+                  center={staffMapCenter}
+                  boundaryGeoJson={boundaryGeoJson}
+                  mapClassName="sd-complaints-map"
+                  detailedHomePopups
+                  mapClientId={mapClientId}
+                  showEmptyFilterMessage={false}
+                  translate={t}
+                  reportedRange={mapReportedRange}
+                  onReportedRangeChange={setMapReportedRange}
+                  mapStatusFilter={mapStatusFilter}
+                  onMapStatusFilterChange={setMapStatusFilter}
+                  statusOptions={mapStatusOptions}
+                  onResetFilters={() => {
+                    setMapStatusFilter("All");
+                    setMapReportedRange("all");
+                  }}
+                  renderPopupActions={(complaint) => (
+                    <StaffMapWorkUpload
+                      key={`${complaint.id}-staff-work-upload`}
+                      complaint={complaint}
+                      onSubmitWork={handleSubmitMapWorkForVerification}
+                      translate={t}
+                      staffName={staff.name}
+                      boundaryGeoJson={boundaryGeoJson}
+                    />
+                  )}
+                />
               </div>
           </div>
 

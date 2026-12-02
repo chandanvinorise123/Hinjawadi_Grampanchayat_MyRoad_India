@@ -362,16 +362,18 @@ const LeafletMapControls = ({
                 </label>
                 {categories && (
                   <label>
-                    Category
+                    {translate("home.mapCategoryLabel")}
                     <select
                       value={categoryFilter}
                       onChange={(event) =>
                         onCategoryFilterChange(event.target.value)
                       }
                     >
-                      <option value="all">All categories</option>
+                      <option value="all">{translate("home.mapAllCategories")}</option>
                       {categories.map((category) => (
-                        <option key={category} value={category}>{category}</option>
+                        <option key={category} value={category}>
+                          {translate(category, { defaultValue: category })}
+                        </option>
                       ))}
                     </select>
                   </label>

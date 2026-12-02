@@ -275,6 +275,7 @@ const AdminLeafletMapControls = ({
   statusOptions,
   onResetFilters,
   complaints,
+  showEmptyFilterMessage,
   isFullscreen,
   onFullscreenChange,
 }) => {
@@ -520,7 +521,7 @@ const AdminLeafletMapControls = ({
           </div>
         </div>
       )}
-      {complaints.length === 0 && hasActiveFilters && (
+      {showEmptyFilterMessage && complaints.length === 0 && hasActiveFilters && (
         <div className="home-leaflet-empty-filter-results" role="status">
           {translate("home.mapNoFilteredComplaints")}
         </div>
@@ -1245,6 +1246,7 @@ const AdminComplaintsMap = ({
   renderPopupActions,
   focusComplaintId = "",
   onComplaintFocused,
+  showEmptyFilterMessage = true,
 }) => {
   const [isSatellite, setIsSatellite] = useState(false);
   const [isHeatmap, setIsHeatmap] = useState(false);
@@ -2147,6 +2149,7 @@ const AdminComplaintsMap = ({
         statusOptions={statusOptions}
         onResetFilters={onResetFilters}
         complaints={complaints}
+        showEmptyFilterMessage={showEmptyFilterMessage}
         isFullscreen={isFullscreen}
         onFullscreenChange={handleFullscreenChange}
       />

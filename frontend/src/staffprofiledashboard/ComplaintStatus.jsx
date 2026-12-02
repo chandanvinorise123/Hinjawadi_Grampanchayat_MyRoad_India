@@ -37,6 +37,38 @@ const ComplaintStatus = ({ complaints = [], onBack, onWorkUpdate }) => {
   const { t } = useTranslation(); // ✅ ADDED
   const translatedStageLabels = t('complaint_status.stage_labels', { returnObjects: true }); // ✅ ADDED
 
+  const translateIssue = (complaint) => {
+    const value = complaint?.issue || complaint?.issueType || complaint?.category;
+    return value
+      ? t(String(value).trim(), { defaultValue: String(value).trim() })
+      : t('complaint_status.issue_not_specified');
+  };
+
+  const translateStatus = (status) => {
+    const normalized = String(status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
+    const statusKeys = {
+      new: "statusNew",
+      pending: "statusPending",
+      submitted: "statusComplaintRegistered",
+      "complaint registered": "statusComplaintRegistered",
+      assigned: "statusAssigned",
+      "under action": "statusUnderAction",
+      "action initiated": "statusActionInitiated",
+      "in progress": "statusInProgress",
+      "under review": "statusUnderReview",
+      "under verification": "statusUnderVerification",
+      "work completed": "statusWorkCompleted",
+      rejected: "statusRejected",
+      verified: "statusVerified",
+      resolved: "statusResolved",
+      closed: "statusClosed",
+    };
+    const key = statusKeys[normalized];
+    return key
+      ? t(`assignedComplaints.${key}`, { defaultValue: status })
+      : status;
+  };
+
   const [currentComplaintId, setCurrentComplaintId] = useState("");
   const [formData, setFormData] = useState(() => createWorkForm(null));
   const [searchTerm, setSearchTerm] = useState("");
@@ -175,10 +207,10 @@ const ComplaintStatus = ({ complaints = [], onBack, onWorkUpdate }) => {
                         <span className="cs-cell-note">{complaint.citizenName || t('complaint_status.citizen_not_available')}</span>
                       </td>
                       <td>
-                        <b>{complaint.issue || complaint.category || t('complaint_status.issue_not_specified')}</b>
+                        <b>{translateIssue(complaint)}</b>
                         <span className="cs-cell-note">{complaint.location || t('complaint_status.location_not_recorded')}</span>
                       </td>
-                      <td><span className="cs-status-badge">{complaint.status || t('complaint_status.not_recorded')}</span></td>
+                      <td><span className="cs-status-badge">{translateStatus(complaint.status) || t('complaint_status.not_recorded')}</span></td>
                       <td className="cs-update-message">
                         {latestStaffUpdate.entry?.text || complaint.inspection?.actionTaken || t('complaint_status.awaiting_staff_update')}
                       </td>

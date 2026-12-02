@@ -110,7 +110,7 @@ const PhysicalVerification = ({ complaints, loadError, onBack, onSubmitVerificat
                       <span className="pv-status-dot"></span>
                     </div>
                     <div className="pv-item-details">
-                      <p className="pv-issue">{item.issue}</p>
+                      <p className="pv-issue">{t(item.issue || item.category || 'physical_verification.issue_not_specified', { defaultValue: item.issue || item.category || t('physical_verification.issue_not_specified') })}</p>
                       <p className="pv-location">📍 {item.location}</p>
                     </div>
                   </div>
@@ -126,7 +126,7 @@ const PhysicalVerification = ({ complaints, loadError, onBack, onSubmitVerificat
                 <div className="pv-workspace-header">
                   <div>
                     <h3>{t('physical_verification.verifying', { complaintNumber: selectedItem.complaintNumber })}</h3>
-                    <p className="pv-subtitle">{selectedItem.category} • {selectedItem.citizenName}</p>
+                    <p className="pv-subtitle">{t(selectedItem.category || 'physical_verification.category_not_specified', { defaultValue: selectedItem.category || t('physical_verification.category_not_specified') })} • {selectedItem.citizenName}</p>
                   </div>
                 </div>
                 <VerifierComplaintDetails complaint={selectedItem} />

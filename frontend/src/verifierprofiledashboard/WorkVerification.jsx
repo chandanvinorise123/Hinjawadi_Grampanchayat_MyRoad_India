@@ -135,7 +135,7 @@ const WorkVerification = ({ complaints, loadError, onBack, onVerify }) => {
                     <span className="wv-cell-subtitle">{complaint.citizenName || t('work_verification.citizen_not_available')}</span>
                   </td>
                   <td>
-                    <b>{complaint.issue || complaint.category || t('work_verification.issue_not_specified')}</b>
+                    <b>{t(complaint.issue || complaint.category || 'work_verification.issue_not_specified', { defaultValue: complaint.issue || complaint.category || t('work_verification.issue_not_specified') })}</b>
                     <span className="wv-cell-subtitle">{complaint.location || t('work_verification.location_pending')}</span>
                   </td>
                   <td>{complaint.assignedStaff || t('work_verification.not_assigned')}</td>

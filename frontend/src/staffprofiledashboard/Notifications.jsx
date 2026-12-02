@@ -65,61 +65,145 @@ const Notifications = ({
       icon: "🗂️",
       color: "notif-navy",
       label: t("notifications.typeNewAssignment"),
+      shortLabel: t("notifications.typeShortAssignment"),
     },
     "Staff Assigned": {
       icon: "👷",
       color: "notif-purple",
       label: t("notifications.typeStaffAssigned"),
+      shortLabel: t("notifications.typeShortStaff"),
     },
     "Work Updated": {
       icon: "🛠️",
       color: "notif-green",
       label: t("notifications.typeWorkUpdated"),
+      shortLabel: t("notifications.typeShortWorkUpdate"),
     },
     "Work Completed": {
       icon: "✅",
       color: "notif-green",
       label: t("notifications.typeWorkCompleted"),
+      shortLabel: t("notifications.typeShortCompleted"),
     },
     "Complaint Registered": {
       icon: "📝",
       color: "notif-navy",
       label: t("notifications.typeComplaintRegistered"),
+      shortLabel: t("notifications.typeShortRegistered"),
     },
     "Complaint Status Updated": {
       icon: "🔔",
       color: "notif-amber",
       label: t("notifications.typeStatusUpdated"),
+      shortLabel: t("notifications.typeShortStatus"),
     },
     "Verifier Decision": {
       icon: "🔎",
       color: "notif-amber",
       label: t("notifications.typeVerifierDecision"),
+      shortLabel: t("notifications.typeShortReview"),
     },
     "Critical Priority": {
       icon: "🚨",
       color: "notif-red",
       label: t("notifications.typeCriticalPriority"),
+      shortLabel: t("notifications.typeShortCritical"),
     },
     Reassignment: {
       icon: "🔄",
       color: "notif-purple",
       label: t("notifications.typeReassignment"),
+      shortLabel: t("notifications.typeShortReassigned"),
     },
     "Pending Reminder": {
       icon: "⏰",
       color: "notif-amber",
       label: t("notifications.typePendingReminder"),
+      shortLabel: t("notifications.typeShortReminder"),
     },
     "Verification Required": {
       icon: "✅",
       color: "notif-green",
       label: t("notifications.typeVerificationRequired"),
+      shortLabel: t("notifications.typeShortVerification"),
     },
     "Verification Rejected": {
       icon: "❌",
       color: "notif-red",
       label: t("notifications.typeCorrectionRequested"),
+      shortLabel: t("notifications.typeShortCorrection"),
+    },
+    "New Complaint Received": {
+      icon: "📝",
+      color: "notif-navy",
+      label: "NEW COMPLAINT RECEIVED",
+      shortLabel: t("notifications.typeShortNewComplaint"),
+    },
+    "Complaint Verification Pending": {
+      icon: "🔎",
+      color: "notif-amber",
+      label: "COMPLAINT VERIFICATION PENDING",
+      shortLabel: t("notifications.typeShortVerification"),
+    },
+    "Complaint Reverification Requested": {
+      icon: "🔎",
+      color: "notif-amber",
+      label: "COMPLAINT REVERIFICATION REQUESTED",
+      shortLabel: t("notifications.typeShortReverification"),
+    },
+    "Complaint Work Rejected": {
+      icon: "❌",
+      color: "notif-red",
+      label: "COMPLAINT WORK REJECTED",
+      shortLabel: t("notifications.typeShortRejected"),
+    },
+    "Rework Requested": {
+      icon: "🛠️",
+      color: "notif-red",
+      label: "REWORK REQUESTED",
+      shortLabel: t("notifications.typeShortCorrection"),
+    },
+    "Complaint Work Approved": {
+      icon: "✅",
+      color: "notif-green",
+      label: "COMPLAINT WORK APPROVED",
+      shortLabel: t("notifications.typeShortApproved"),
+    },
+    "Complaint Resolved": {
+      icon: "✅",
+      color: "notif-green",
+      label: "COMPLAINT RESOLVED",
+      shortLabel: t("notifications.typeShortResolved"),
+    },
+    "Complaint Work Started": {
+      icon: "🛠️",
+      color: "notif-green",
+      label: "COMPLAINT WORK STARTED",
+      shortLabel: t("notifications.typeShortStarted"),
+    },
+    "Complaint Work Updated": {
+      icon: "🛠️",
+      color: "notif-green",
+      label: "COMPLAINT WORK UPDATED",
+      shortLabel: t("notifications.typeShortWorkUpdate"),
+    },
+    "Complaint Accepted": {
+      icon: "✅",
+      color: "notif-green",
+      label: "COMPLAINT ACCEPTED",
+      shortLabel: t("notifications.typeShortAccepted"),
+    },
+    "Complaint Status Changed": {
+      icon: "🔔",
+      color: "notif-amber",
+      label: "COMPLAINT STATUS CHANGED",
+      shortLabel: t("notifications.typeShortStatus"),
+    },
+    "Complaint Priority Changed": {
+      icon: "🚨",
+      color: "notif-red",
+      label: "COMPLAINT PRIORITY CHANGED",
+      shortLabel: t("notifications.typeShortPriority"),
     },
   };
 
@@ -131,6 +215,25 @@ const Notifications = ({
         label: String(type || t("notifications.genericNotification")).toUpperCase(),
       }
     );
+  };
+
+  const getTableMessage = (notification) => {
+    let message = String(notification.text || "").trim();
+    const complaintNumber = String(notification.complaintNumber || "").trim();
+
+    if (complaintNumber) {
+      const escapedComplaintNumber = complaintNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      message = message.replace(new RegExp(escapedComplaintNumber, "gi"), "");
+    }
+
+    message = message
+      .replace(/^[\s:–—-]+|[\s:–—-]+$/g, "")
+      .replace(/^(?:is|was|has been)\s+/i, "")
+      .trim();
+
+    return message
+      ? `${message.charAt(0).toLocaleUpperCase()}${message.slice(1)}`
+      : t("notifications.noMessage");
   };
 
   // Close modal using Escape and prevent background scrolling.
@@ -344,7 +447,7 @@ const Notifications = ({
                             <span className="nt-type-icon">
                               {config.icon}
                             </span>
-                            {config.label}
+                            {config.shortLabel || config.label}
                           </span>
                         </td>
 
@@ -353,7 +456,7 @@ const Notifications = ({
                         </td>
 
                         <td className="nt-message">
-                          {notif.text || t("notifications.noMessage")}
+                          {getTableMessage(notif)}
                         </td>
 
                         <td>

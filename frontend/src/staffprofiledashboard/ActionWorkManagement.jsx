@@ -15,6 +15,33 @@ const createFormData = (complaint) => ({
 const ActionWorkManagement = ({ complaints, onBack, onUpdateWork }) => {
   const { t } = useTranslation(); // ✅ ADDED
   const stageLabels = t('action_work.stage_labels', { returnObjects: true });
+  const translateIssue = (complaint) => {
+    const value = complaint?.issue || complaint?.issueType || complaint?.category;
+    return value
+      ? t(String(value).trim(), { defaultValue: String(value).trim() })
+      : t('action_work.issue_not_specified');
+  };
+  const translateStatus = (status) => {
+    const normalized = String(status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
+    const keys = {
+      new: "statusNew",
+      pending: "statusPending",
+      assigned: "statusAssigned",
+      "under action": "statusAssigned",
+      "in progress": "statusInProgress",
+      "under review": "statusUnderReview",
+      "under verification": "statusUnderVerification",
+      "work completed": "statusWorkCompleted",
+      rejected: "statusRejected",
+      verified: "statusVerified",
+      resolved: "statusResolved",
+      closed: "statusClosed",
+    };
+    const key = keys[normalized];
+    return key
+      ? t(`assignedComplaints.${key}`, { defaultValue: status })
+      : status;
+  };
   const allowedStageOptions = [
     { value: "0", label: stageLabels[0] },
     { value: "1", label: stageLabels[1] },
@@ -152,13 +179,11 @@ const ActionWorkManagement = ({ complaints, onBack, onUpdateWork }) => {
                       <span className="awm-cell-note">{complaint.citizenName || t('action_work.citizen_not_available')}</span>
                     </td>
                     <td>
-                      <b>{complaint.issue || complaint.category || t('action_work.issue_not_specified')}</b>
+                      <b>{translateIssue(complaint)}</b>
                       <span className="awm-cell-note">{complaint.location || t('action_work.location_pending')}</span>
                     </td>
                     <td><span className="awm-status-badge">
-                      {String(complaint.status || "").trim().toLowerCase() === "under action"
-                        ? t('staff_dashboard.assigned_status', 'Assigned')
-                        : complaint.status || t('action_work.status_unavailable')}
+                      {translateStatus(complaint.status) || t('action_work.status_unavailable')}
                     </span></td>
                     <td>{complaint.updatedAt ? new Date(complaint.updatedAt).toLocaleString() : t('action_work.not_updated')}</td>
                     <td>

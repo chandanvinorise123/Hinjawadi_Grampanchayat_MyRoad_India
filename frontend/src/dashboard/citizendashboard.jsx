@@ -18,6 +18,7 @@ import {
 
 const API_URL = `${API_BASE_URL}/complaints`;
 const REPORT_ROUTE = "/reportissue";
+const CITIZEN_DASHBOARD_VIEW_KEY = "citizenDashboardActiveView";
 
 const lifecycleStageKeys = [
   "citizenDashboard.lifecycle.registered",
@@ -298,7 +299,9 @@ const CitizenDashboard = () => {
   const [initialTrackComplaintNumber, setInitialTrackComplaintNumber] =
     useState("");
   const [showComplaintDetails, setShowComplaintDetails] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(
+    () => sessionStorage.getItem(CITIZEN_DASHBOARD_VIEW_KEY) === "notifications"
+  );
   const [showRecentActivity, setShowRecentActivity] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
 
@@ -317,6 +320,7 @@ const CitizenDashboard = () => {
   };
 
   const openView = (setter) => {
+    sessionStorage.removeItem(CITIZEN_DASHBOARD_VIEW_KEY);
     setShowProfile(false);
     setShowMyComplaints(false);
     setShowUpdatedComplaints(false);
@@ -328,15 +332,27 @@ const CitizenDashboard = () => {
     setter(true);
   };
 
+  const openNotifications = () => {
+    openView(setShowNotifications);
+    sessionStorage.setItem(CITIZEN_DASHBOARD_VIEW_KEY, "notifications");
+  };
+
+  const closeNotifications = () => {
+    setShowNotifications(false);
+    sessionStorage.removeItem(CITIZEN_DASHBOARD_VIEW_KEY);
+  };
+
   // ---------------- HANDLERS ----------------
 
   const goToReportIssue = () => {
+    sessionStorage.removeItem(CITIZEN_DASHBOARD_VIEW_KEY);
     navigate(REPORT_ROUTE);
   };
 
   const handleLogout = () => {
     if (window.confirm(t("citizenDashboard.confirmLogout"))) {
       localStorage.removeItem("user");
+      sessionStorage.removeItem(CITIZEN_DASHBOARD_VIEW_KEY);
       window.dispatchEvent(new Event("authChange"));
       navigate("/login");
     }
@@ -1027,7 +1043,7 @@ const CitizenDashboard = () => {
     );
   } else if (showNotifications) {
     activeKey = "notifications";
-    activeView = <Notifications onBack={() => setShowNotifications(false)} />;
+    activeView = <Notifications onBack={closeNotifications} />;
   } else if (showRecentActivity) {
     activeKey = "recentActivity";
     activeView = <RecentActivity onBack={() => setShowRecentActivity(false)} />;
@@ -1159,7 +1175,7 @@ const CitizenDashboard = () => {
           <button
             type="button"
             className={`cdp-sb-link ${activeKey === "notifications" ? "active" : ""}`}
-            onClick={() => openView(setShowNotifications)}
+            onClick={openNotifications}
           >
             <span className="cdp-sb-ic"><Icons.Bell /></span>
             <span className="cdp-sb-text">
@@ -1243,7 +1259,7 @@ const CitizenDashboard = () => {
               type="button"
               className="cdp-icon-btn"
               aria-label={t("citizenDashboard.notifications")}
-              onClick={() => openView(setShowNotifications)}
+              onClick={openNotifications}
             >
               <Icons.Bell />
               <span className="cdp-tb-dot"></span>
@@ -1419,15 +1435,29 @@ const CitizenDashboard = () => {
                   <div className="cdp-track-details">
                     <div>
                       <span>{t("citizenDashboard.category")}</span>
-                      <strong>{trackedComplaint.category || "—"}</strong>
+                      <strong>
+                        {trackedComplaint.category
+                          ? t(trackedComplaint.category, {
+                              defaultValue: trackedComplaint.category,
+                            })
+                          : "—"}
+                      </strong>
                     </div>
 
                     <div>
                       <span>{t("citizenDashboard.specificIssue")}</span>
                       <strong>
-                        {trackedComplaint.issueType ||
-                          trackedComplaint.issue ||
-                          "—"}
+                        {trackedComplaint.issueType || trackedComplaint.issue
+                          ? t(
+                              trackedComplaint.issueType ||
+                                trackedComplaint.issue,
+                              {
+                                defaultValue:
+                                  trackedComplaint.issueType ||
+                                  trackedComplaint.issue,
+                              }
+                            )
+                          : "—"}
                       </strong>
                     </div>
 
@@ -1526,7 +1556,7 @@ const CitizenDashboard = () => {
                                 }}
                               ></span>
 
-                              {c.issue}
+                              {t(c.issue, { defaultValue: c.issue })}
                             </div>
                           </td>
 

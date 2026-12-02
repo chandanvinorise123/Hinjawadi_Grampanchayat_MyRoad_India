@@ -1202,12 +1202,6 @@ const VerifierDashboard = () => {
               <h3>🗺️ {t("admin_dashboard.map_dashboard_complaint_locations")}</h3>
               <span className="vd-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredMapComplaints.length })}</span>
             </div>
-            <div className="vd-map-legend">
-              <span>📍 {t("admin_dashboard.map_red_pins_legend")}</span>
-              <span><i className="verification-map-legend-pin" aria-hidden="true" />{t("admin_dashboard.map_verification_pins_legend")}</span>
-              <span><i className="rework-map-legend-pin" aria-hidden="true" />{t("admin_dashboard.map_rework_pins_legend")}</span>
-              <span className="vd-map-legend-hint">💡 {t("admin_dashboard.map_click_pin_legend")}</span>
-            </div>
             {boundaryError && (
               <div className="vd-error-message" role="alert">
                 {t("admin_dashboard.map_boundary_load_error")}
@@ -1218,6 +1212,7 @@ const VerifierDashboard = () => {
               center={defaultMapCenter}
               boundaryGeoJson={boundaryGeoJson}
               mapClassName="vd-complaints-map"
+              showEmptyFilterMessage={false}
               detailedHomePopups
               translate={t}
               staffOptions={staffOptions}

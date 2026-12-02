@@ -129,7 +129,12 @@ const IssueMap = ({ onBack, complaints = [] }) => {
                     <span className={`cdp-im-badge cdp-im-badge-${statusToneMap[c.status]}`}>{c.status}</span>
                   </div>
                   <div className="cdp-im-list-details">
-                    <p className="cdp-im-list-issue">{c.issue} <span className="cdp-im-list-cat">({c.category})</span></p>
+                    <p className="cdp-im-list-issue">
+                      {t(c.issue || c.issueType, { defaultValue: c.issue || c.issueType })}
+                      <span className="cdp-im-list-cat">
+                        ({t(c.category, { defaultValue: c.category })})
+                      </span>
+                    </p>
                     <p className="cdp-im-list-loc">📍 {c.location}</p>
                   </div>
                   <span className="cdp-im-view-btn">
@@ -175,8 +180,8 @@ const IssueMap = ({ onBack, complaints = [] }) => {
             <div className="cdp-im-modal-body">
               {/* Basic Info Grid */}
               <div className="cdp-im-info-grid">
-                <div className="cdp-im-info-item"><span>{t('issue_map.modal_category')}</span><b>{selectedComplaint.category}</b></div>
-                <div className="cdp-im-info-item"><span>{t('issue_map.modal_issue')}</span><b>{selectedComplaint.issue || selectedComplaint.issueType}</b></div>
+                <div className="cdp-im-info-item"><span>{t('issue_map.modal_category')}</span><b>{t(selectedComplaint.category, { defaultValue: selectedComplaint.category })}</b></div>
+                <div className="cdp-im-info-item"><span>{t('issue_map.modal_issue')}</span><b>{t(selectedComplaint.issue || selectedComplaint.issueType, { defaultValue: selectedComplaint.issue || selectedComplaint.issueType })}</b></div>
                 <div className="cdp-im-info-item"><span>{t('issue_map.modal_current_status')}</span><b className={`cdp-im-text-${statusToneMap[selectedComplaint.status]}`}>{selectedComplaint.status}</b></div>
                 <div className="cdp-im-info-item"><span>{t('issue_map.modal_date_submitted')}</span><b>{selectedComplaint.createdAt ? new Date(selectedComplaint.createdAt).toLocaleString() : selectedComplaint.date}</b></div>
                 <div className="cdp-im-info-item" style={{ gridColumn: "1 / -1" }}>

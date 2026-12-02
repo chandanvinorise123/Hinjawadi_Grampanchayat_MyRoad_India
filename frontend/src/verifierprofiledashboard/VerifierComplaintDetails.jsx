@@ -32,10 +32,7 @@ const VerifierComplaintDetails = ({
     [t('verifier_complaint_details.department'), complaint.department || t('verifier_complaint_details.not_assigned')],
     [t('verifier_complaint_details.assigned_staff'), complaint.assignedStaff || t('verifier_complaint_details.not_assigned')],
     [t('verifier_complaint_details.assigned_verifier'), complaint.assignedVerifier || t('verifier_complaint_details.not_assigned')],
-    [t('verifier_complaint_details.priority'), complaint.priority || t('verifier_complaint_details.normal')],
     [t('verifier_complaint_details.submitted'), formatDate(complaint.createdAt || complaint.date, notRecorded)],
-    [t('verifier_complaint_details.last_updated'), formatDate(complaint.updatedAt, notRecorded)],
-    [t('verifier_complaint_details.landmark'), complaint.landmark || t('verifier_complaint_details.not_provided')],
   ];
 
   const workDetails = [
@@ -57,14 +54,6 @@ const VerifierComplaintDetails = ({
               <b>{value}</b>
             </div>
           ))}
-          <div className="vcd-item vcd-wide">
-            <span>{t('verifier_complaint_details.reported_description')}</span>
-            <b>{complaint.description || t('verifier_complaint_details.no_description_provided')}</b>
-          </div>
-          <div className="vcd-item vcd-wide">
-            <span>{t('verifier_complaint_details.complaint_location')}</span>
-            <b>{complaint.location || t('verifier_complaint_details.location_pending')}</b>
-          </div>
           {complaint.coordinates?.latitude != null && complaint.coordinates?.longitude != null && (
             <div className="vcd-item vcd-wide">
               <span>{t('verifier_complaint_details.gps_coordinates')}</span>

@@ -30,13 +30,32 @@ const translateCategory = (cat, t) => {
   }
 };
 
+const translateNotificationTitle = (title, t) => {
+  const normalized = String(title || "").trim();
+  const keyByTitle = {
+    "New Complaint Received": "title_new_complaint_received",
+    "Complaint Verification Accepted": "title_complaint_verification_accepted",
+    "Reverification Requested": "title_reverification_requested",
+    "Complaint Verification Rejected": "title_complaint_verification_rejected",
+    "Work Submitted for Verification": "title_work_submitted_for_verification",
+    "New Complaint Assigned": "title_new_complaint_assigned",
+    "Complaint Accepted": "title_complaint_accepted",
+    "Complaint Assignment Changed": "title_complaint_assignment_changed",
+    "Complaint Reassigned": "title_complaint_reassigned",
+    "Complaint Work Updated": "title_complaint_work_updated",
+    "Complaint Status Changed": "title_complaint_status_changed",
+    "Complaint Registered": "title_complaint_registered",
+  };
+  const key = keyByTitle[normalized];
+  return key ? t(`notifications.${key}`, { defaultValue: normalized }) : normalized;
+};
+
 const Notifications = ({
   notifications,
   complaints = [],
   staffOptions,
   onBack,
   onMarkAsRead,
-  onMarkAllRead,
   onVerify,
   onAcceptAssign,
   onReject,
@@ -46,9 +65,9 @@ const Notifications = ({
   const { t } = useTranslation(); // ✅ ADDED
 
   const [selectedNotif, setSelectedNotif] = useState(null);
-  const [filterCategory, setFilterCategory] = useState("All");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [locallyReadIds, setLocallyReadIds] = useState(() => new Set());
 
   // Helper to get badge colors based on category (keeps English for logic)
   const getCategoryStyle = (category) => {
@@ -65,27 +84,15 @@ const Notifications = ({
     () => notifications.map((notification) => ({
       ...notification,
       category: displayCategory(notification.category || notification.type),
+      isRead: Boolean(notification.isRead) || locallyReadIds.has(String(notification.id)),
     })),
-    [notifications]
+    [notifications, locallyReadIds]
   );
-  
-  const categories = useMemo(
-    () => ["All", ...new Set(normalizedNotifications.map((notification) => notification.category))],
-    [normalizedNotifications]
-  );
-
-  // Filter notifications
-  const filteredNotifications = useMemo(() => {
-    if (filterCategory === "All") return normalizedNotifications;
-    return normalizedNotifications.filter((n) => n.category === filterCategory);
-  }, [normalizedNotifications, filterCategory]);
-
   const handleMarkRead = async (id) => {
     setSaving(true);
     setError("");
     try {
       await onMarkAsRead(id);
-      setSelectedNotif(null);
     } catch (saveError) {
       setError(saveError.message || t('notifications.error_mark_read'));
     } finally {
@@ -93,16 +100,25 @@ const Notifications = ({
     }
   };
 
-  const handleMarkAllRead = async () => {
-    setSaving(true);
-    setError("");
-    try {
-      await onMarkAllRead();
-    } catch (saveError) {
-      setError(saveError.message || t('notifications.error_mark_all_read'));
-    } finally {
-      setSaving(false);
+  const openNotification = (notification) => {
+    setSelectedNotif({
+      ...notification,
+      isRead: true,
+    });
+    if (!notification.isRead) {
+      const notificationId = String(notification.id);
+      setLocallyReadIds((current) => new Set([...current, notificationId]));
+      handleMarkRead(notification.id);
     }
+  };
+
+  const closeNotification = () => {
+    if (selectedNotif && !selectedNotif.isRead) {
+      const notificationId = String(selectedNotif.id);
+      setLocallyReadIds((current) => new Set([...current, notificationId]));
+      handleMarkRead(selectedNotif.id);
+    }
+    setSelectedNotif(null);
   };
 
   const handleComplaintUpdated = (updatedComplaint) => {
@@ -148,25 +164,9 @@ const Notifications = ({
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="notif-filters">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              className={`notif-filter-btn ${filterCategory === cat ? "active" : ""}`}
-              onClick={() => setFilterCategory(cat)}
-            >
-              {translateCategory(cat, t)}
-            </button>
-          ))}
-          <button className="notif-mark-all-btn" disabled={saving} onClick={handleMarkAllRead}>
-            {t('notifications.mark_all_read')}
-          </button>
-        </div>
-
         {/* Notifications Table */}
         <div className="notif-table-container">
-          {filteredNotifications.length === 0 ? (
+          {normalizedNotifications.length === 0 ? (
             <div className="notif-empty-state">
               <div className="notif-empty-icon">📭</div>
               <h4>{t('notifications.empty_title')}</h4>
@@ -186,11 +186,11 @@ const Notifications = ({
                 </tr>
               </thead>
               <tbody>
-                {filteredNotifications.map((notif) => (
+                {normalizedNotifications.map((notif) => (
                   <tr 
                     key={notif.id} 
                     className={`notif-row ${!notif.isRead ? "notif-unread" : ""}`}
-                    onClick={() => setSelectedNotif(notif)}
+                    onClick={() => openNotification(notif)}
                   >
                     <td>
                       {!notif.isRead && <span className="notif-unread-dot"></span>}
@@ -202,14 +202,14 @@ const Notifications = ({
                       </span>
                     </td>
                     <td className="notif-mono notif-link">{notif.complaintNumber}</td>
-                    <td className="notif-message">{notif.title}</td>
+                    <td className="notif-message">{translateNotificationTitle(notif.title, t)}</td>
                     <td>
                       <span className={`notif-status-badge ${notif.isRead ? "status-read" : "status-unread"}`}>
                         {notif.isRead ? t('notifications.status_read') : t('notifications.status_unread')}
                       </span>
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <button className="notif-view-btn" onClick={() => setSelectedNotif(notif)}>
+                      <button className="notif-view-btn" onClick={() => openNotification(notif)}>
                         {t('notifications.view_details')}
                       </button>
                     </td>
@@ -223,16 +223,16 @@ const Notifications = ({
 
       {/* ✅ OVERLAY MODAL for Notification Details */}
       {selectedNotif && (
-        <div className="notif-modal-overlay" onClick={() => setSelectedNotif(null)}>
+        <div className="notif-modal-overlay" onClick={closeNotification}>
           <div className="notif-modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="notif-modal-header">
               <div>
                 <span className={`notif-modal-badge ${getCategoryStyle(selectedNotif.category)}`}>
                   {translateCategory(selectedNotif.category, t).toUpperCase()}
                 </span>
-                <h3>{selectedNotif.title}</h3>
+                <h3>{translateNotificationTitle(selectedNotif.title, t)}</h3>
               </div>
-              <button className="notif-modal-close" onClick={() => setSelectedNotif(null)}>✕</button>
+              <button className="notif-modal-close" onClick={closeNotification}>✕</button>
             </div>
 
             <div className="notif-modal-body">
@@ -293,12 +293,7 @@ const Notifications = ({
             </div>
 
             <div className="notif-modal-footer">
-              {!selectedNotif.isRead && (
-                <button className="notif-modal-action-btn" disabled={saving} onClick={() => handleMarkRead(selectedNotif.id)}>
-                  {t('notifications.modal_mark_read')}
-                </button>
-              )}
-              <button className="notif-modal-close-btn" onClick={() => setSelectedNotif(null)}>
+              <button className="notif-modal-close-btn" onClick={closeNotification}>
                 {t('notifications.modal_close')}
               </button>
             </div>

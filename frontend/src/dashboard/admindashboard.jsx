@@ -2671,6 +2671,7 @@ const AdminDashboard = () => {
               complaints={filteredMapComplaints}
               center={defaultCenter}
               boundaryGeoJson={boundaryGeoJson}
+              showEmptyFilterMessage={false}
               detailedHomePopups
               translate={t}
               staffOptions={adminStaffOptions}

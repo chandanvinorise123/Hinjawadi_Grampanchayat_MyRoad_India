@@ -23,6 +23,7 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
   const [verifierRemarks, setVerifierRemarks] = useState("");
   const [savingAction, setSavingAction] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [photoPreview, setPhotoPreview] = useState(null);
 
   // 1. Filter only "New Complaints"
   const newComplaints = useMemo(() => {
@@ -52,13 +53,34 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
 
   // ✅ Moved inside component to safely use `t`
   const getStatusLabel = (status) => {
+    const normalized = String(status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
     const labels = {
-      pending: t('new_complaints.status_pending'),
-      in_review: t('new_complaints.status_in_review'),
-      verified: t('new_complaints.status_verified'),
-      rejected: t('new_complaints.status_rejected'),
+      pending: "status_pending",
+      "pending verification": "status_pending",
+      "under review": "status_in_review",
+      "in review": "status_in_review",
+      "in action": "status_in_action",
+      "under action": "status_in_action",
+      verified: "status_verified",
+      rejected: "status_rejected",
+      resolved: "status_resolved",
+      closed: "status_closed",
     };
-    return labels[status] || status;
+    const key = labels[normalized];
+    return key ? t(`new_complaints.${key}`, { defaultValue: status }) : status;
+  };
+
+  const translatePriority = (priority) => {
+    const normalized = String(priority || "").trim().toLowerCase();
+    const priorities = {
+      critical: "critical",
+      urgent: "urgent",
+      high: "critical",
+      medium: "urgent",
+      normal: "normal",
+    };
+    const key = priorities[normalized];
+    return key ? t(`new_complaints.${key}`, { defaultValue: priority }) : priority;
   };
 
   const getStatusTone = (status) => {
@@ -199,7 +221,7 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
                     </td>
                     <td>
                       <span className={`nc-badge nc-badge-${getPriorityTone(c.priority)}`}>
-                        {c.priority}
+                          {translatePriority(c.priority)}
                       </span>
                     </td>
                     <td>{c.location}</td>
@@ -241,12 +263,12 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
               <div className="nc-modal-info-grid">
                 <div className="nc-info-item">
                   <span>{t('new_complaints.modal_category')}</span>
-                  <b>{selectedComplaint.category}</b>
+                  <b>{t(selectedComplaint.category || 'new_complaints.category_not_specified', { defaultValue: selectedComplaint.category || t('new_complaints.category_not_specified') })}</b>
                 </div>
                 <div className="nc-info-item">
                   <span>{t('new_complaints.modal_priority')}</span>
                   <b className={`nc-text-${getPriorityTone(selectedComplaint.priority)}`}>
-                    {selectedComplaint.priority}
+                    {translatePriority(selectedComplaint.priority)}
                   </b>
                 </div>
                 <div className="nc-info-item">
@@ -259,20 +281,6 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
                 </div>
               </div>
 
-              {/* Citizen Info */}
-              <div className="nc-modal-section">
-                <h4>{t('new_complaints.citizen_info')}</h4>
-                <div className="nc-citizen-row">
-                  <div><span>{t('new_complaints.citizen_name')}</span> <b>{selectedComplaint.citizenName}</b></div>
-                  <div><span>{t('new_complaints.citizen_contact')}</span> <b>{selectedComplaint.citizenContact}</b></div>
-                </div>
-              </div>
-
-              {/* Description */}
-              <div className="nc-modal-section">
-                <h4>{t('new_complaints.description')}</h4>
-                <p className="nc-description">{selectedComplaint.description}</p>
-              </div>
               <VerifierComplaintDetails complaint={selectedComplaint} />
 
               {/* Photos */}
@@ -282,29 +290,35 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
                   {selectedComplaint.photos?.before && (
                     <div className="nc-photo-box">
                       <span className="nc-photo-label">{t('new_complaints.before_repair')}</span>
-                      <div className="nc-photo-placeholder">
+                      <button
+                        type="button"
+                        className="nc-photo-placeholder"
+                        onClick={() => setPhotoPreview({
+                          src: selectedComplaint.photos.before,
+                          alt: t('new_complaints.before_repair'),
+                        })}
+                        aria-label={t('new_complaints.open_photo_preview')}
+                      >
                         <ComplaintImage key={`${selectedComplaint.id}-before`} src={selectedComplaint.photos.before} alt={t('new_complaints.before_repair')} fallbackClassName="nc-photo-load-error" />
-                      </div>
+                      </button>
                     </div>
                   )}
-                  {!selectedComplaint.photos?.before && !selectedComplaint.photos?.site && !selectedComplaint.photos?.after && (
+                  {!selectedComplaint.photos?.before && (
                     <p>{t('new_complaints.no_photos_attached')}</p>
                   )}
-                  {selectedComplaint.photos?.site && (
-                    <div className="nc-photo-box">
-                      <span className="nc-photo-label">{t('new_complaints.site_photo')}</span>
-                      <div className="nc-photo-placeholder">
-                        <ComplaintImage key={`${selectedComplaint.id}-site`} src={selectedComplaint.photos.site} alt={t('new_complaints.site_photo')} fallbackClassName="nc-photo-load-error" />
-                      </div>
-                    </div>
-                  )}
-                  {selectedComplaint.photos?.after && (
-                    <div className="nc-photo-box">
-                      <span className="nc-photo-label">{t('new_complaints.after_repair')}</span>
-                      <div className="nc-photo-placeholder">
-                        <ComplaintImage key={`${selectedComplaint.id}-after`} src={selectedComplaint.photos.after} alt={t('new_complaints.after_repair')} fallbackClassName="nc-photo-load-error" />
-                      </div>
-                    </div>
+                  {selectedComplaint.photos?.before && (
+                    <button
+                      type="button"
+                      className="nc-photo-preview-button"
+                      onClick={() => setPhotoPreview({
+                        src: selectedComplaint.photos.before,
+                        alt: t('new_complaints.before_repair'),
+                      })}
+                      aria-label={t('new_complaints.open_photo_preview')}
+                    >
+                      <span className="nc-photo-preview-icon" aria-hidden="true">🔍</span>
+                      {t('new_complaints.view_full_photo')}
+                    </button>
                   )}
                 </div>
               </div>
@@ -352,6 +366,21 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
                 {t('new_complaints.close')}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {photoPreview && (
+        <div className="nc-photo-lightbox" role="dialog" aria-modal="true" onClick={() => setPhotoPreview(null)}>
+          <button
+            type="button"
+            className="nc-photo-lightbox-close"
+            onClick={() => setPhotoPreview(null)}
+            aria-label={t('new_complaints.close_photo_preview')}
+          >
+            ✕
+          </button>
+          <div className="nc-photo-lightbox-content" onClick={(event) => event.stopPropagation()}>
+            <ComplaintImage src={photoPreview.src} alt={photoPreview.alt} />
           </div>
         </div>
       )}

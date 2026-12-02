@@ -14,6 +14,17 @@ const categoryBadgeMap = {
 const RecentActivity = ({ onBack }) => {
   const { t } = useTranslation(); // ✅ ADDED
 
+  const translateActivityCategory = (category) => {
+    const categoryKeys = {
+      Complaints: "filter_complaints",
+      Tracking: "filter_tracking",
+      Account: "filter_account",
+      Security: "filter_security",
+    };
+    const key = categoryKeys[category];
+    return key ? t(`recent_activity.${key}`) : category;
+  };
+
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCategory, setFilterCategory] = useState("All");
   const [selectedActivity, setSelectedActivity] = useState(null);
@@ -126,7 +137,7 @@ const RecentActivity = ({ onBack }) => {
                     <td className="cdp-ra-action-text">{a.action}</td>
                     <td>
                       <span className={`cdp-ra-badge cdp-ra-badge-${categoryBadgeMap[a.category]}`}>
-                        {a.category}
+                        {translateActivityCategory(a.category)}
                       </span>
                     </td>
                     <td className="cdp-ra-mono">
@@ -158,7 +169,7 @@ const RecentActivity = ({ onBack }) => {
             <div className="cdp-ra-modal-header">
               <div>
                 <span className={`cdp-ra-modal-badge cdp-ra-badge-${categoryBadgeMap[selectedActivity.category]}`}>
-                  {selectedActivity.category}
+                  {translateActivityCategory(selectedActivity.category)}
                 </span>
                 <h3>{selectedActivity.action}</h3>
               </div>

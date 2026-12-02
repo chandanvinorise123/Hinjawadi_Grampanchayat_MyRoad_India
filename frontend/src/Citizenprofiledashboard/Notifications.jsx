@@ -28,10 +28,44 @@ const typeFilterMap = {
   "Resolved/Closed": ["Resolved/Closed", "Complaint Resolved"],
 };
 
+const notificationTypeTranslationKeys = {
+  Registered: "citizenDashboard.lifecycle.registered",
+  "Complaint Registered": "citizenDashboard.lifecycle.registered",
+  Verified: "citizenDashboard.lifecycle.verified",
+  "Complaint Verified": "citizenDashboard.lifecycle.verified",
+  Assigned: "citizenDashboard.lifecycle.assigned",
+  "Staff Assigned": "citizenDashboard.lifecycle.assigned",
+  "Action Initiated": "citizenDashboard.lifecycle.action",
+  "Work Completed": "citizenDashboard.lifecycle.completed",
+  "Complaint Status Updated": "notifications.filter_status_updated",
+  "Resolved/Closed": "citizenDashboard.lifecycle.closed",
+  "Complaint Resolved": "citizenDashboard.resolved",
+};
+
 const isResolutionNotification = (notification) =>
   ["Complaint Resolved", "Resolved/Closed"].includes(notification.type) ||
   (notification.type === "Complaint Status Updated" &&
     /\b(resolved|closed)\b/i.test(notification.message || ""));
+
+const getTableMessage = (notification, fallback) => {
+  let message = String(notification.message || notification.title || "").trim();
+  const complaintNumber = String(notification.complaintNumber || "").trim();
+
+  if (complaintNumber) {
+    const escapedComplaintNumber = complaintNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    message = message.replace(new RegExp(escapedComplaintNumber, "gi"), "");
+  }
+
+  message = message
+    .replace(/^[\s:–—-]+|[\s:–—-]+$/g, "")
+    .replace(/^(?:is|was|has been)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return message
+    ? `${message.charAt(0).toLocaleUpperCase()}${message.slice(1)}`
+    : fallback;
+};
 
 const formatNotificationDate = (value) => {
   if (!value) return "";
@@ -45,6 +79,10 @@ const formatNotificationDate = (value) => {
 
 const Notifications = ({ onBack }) => {
   const { t } = useTranslation(); // ✅ ADDED
+  const translateNotificationType = (type) => {
+    const key = notificationTypeTranslationKeys[type];
+    return key ? t(key, { defaultValue: type }) : type;
+  };
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("All");
@@ -156,13 +194,13 @@ const Notifications = ({ onBack }) => {
                   <tr key={n.id} className={`cdp-notif-row ${!n.isRead ? "cdp-notif-unread" : ""}`}>
                     <td>
                       <span className={`cdp-notif-badge cdp-notif-badge-${typeBadgeMap[n.type]}`}>
-                        {n.type}
+                        {translateNotificationType(n.type)}
                       </span>
                     </td>
                     <td className="cdp-notif-mono">{n.complaintNumber}</td>
                     <td className="cdp-notif-message">
                       {!n.isRead && <span className="cdp-notif-unread-dot"></span>}
-                      <span>{n.message || n.title || t("notifications.noMessage")}</span>
+                      <span>{getTableMessage(n, t("notifications.noMessage"))}</span>
                     </td>
                     <td className="cdp-notif-mono">{n.date}</td>
                     <td>
@@ -188,9 +226,13 @@ const Notifications = ({ onBack }) => {
             <div className="cdp-notif-modal-header">
               <div>
                 <span className={`cdp-notif-modal-badge cdp-notif-badge-${typeBadgeMap[selectedNotification.type]}`}>
-                  {selectedNotification.type}
+                  {translateNotificationType(selectedNotification.type)}
                 </span>
-                <h3>{selectedNotification.title}</h3>
+                <h3>
+                  {translateNotificationType(
+                    selectedNotification.title || selectedNotification.type
+                  )}
+                </h3>
               </div>
               <button className="cdp-notif-modal-close" onClick={() => setSelectedNotification(null)}>✕</button>
             </div>
@@ -212,11 +254,23 @@ const Notifications = ({ onBack }) => {
                   </div>
                   <div className="cdp-notif-context-item">
                     <span>{t('notifications.modal_category')}</span>
-                    <b>{selectedNotification.details.category}</b>
+                    <b>
+                      {selectedNotification.details.category
+                        ? t(selectedNotification.details.category, {
+                            defaultValue: selectedNotification.details.category,
+                          })
+                        : "—"}
+                    </b>
                   </div>
                   <div className="cdp-notif-context-item">
                     <span>{t('notifications.modal_specific_issue')}</span>
-                    <b>{selectedNotification.details.issue}</b>
+                    <b>
+                      {selectedNotification.details.issue
+                        ? t(selectedNotification.details.issue, {
+                            defaultValue: selectedNotification.details.issue,
+                          })
+                        : "—"}
+                    </b>
                   </div>
                   <div className="cdp-notif-context-item">
                     <span>{t('notifications.modal_location')}</span>

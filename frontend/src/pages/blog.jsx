@@ -118,8 +118,6 @@ const ReportedImagesSection = ({ onOpenImage }) => {
   const [pendingActions, setPendingActions] = useState(() => new Set());
   const [tickerIndex, setTickerIndex] = useState(0);
   const carouselRef = useRef(null);
-  const isInteractingRef = useRef(false);
-  const interactionTimerRef = useRef(null);
 
   const tickerReports = Array.from(
     new Map(images.map((image) => [image.complaintId, image])).values()
@@ -165,11 +163,6 @@ const ReportedImagesSection = ({ onOpenImage }) => {
     }, 12000);
     return () => window.clearInterval(timer);
   }, [tickerMessages.length]);
-
-  useEffect(
-    () => () => window.clearTimeout(interactionTimerRef.current),
-    []
-  );
 
   useEffect(() => {
     let active = true;
@@ -237,12 +230,12 @@ const ReportedImagesSection = ({ onOpenImage }) => {
       const carousel = carouselRef.current;
       if (!carousel) return;
 
-      if (!isInteractingRef.current && previousTime) {
+      if (previousTime) {
         const elapsed = Math.min(time - previousTime, 50);
         const loopWidth =
           carousel.children[images.length]?.offsetLeft || carousel.scrollWidth / 2;
         if (loopWidth > 0) {
-          carousel.scrollLeft += elapsed * 0.016;
+          carousel.scrollLeft += elapsed * 0.024;
           if (carousel.scrollLeft >= loopWidth) {
             carousel.scrollLeft -= loopWidth;
           }
@@ -266,19 +259,13 @@ const ReportedImagesSection = ({ onOpenImage }) => {
       carousel.children[images.length]?.offsetLeft || carousel.scrollWidth / 2;
     const nextPosition = carousel.scrollLeft + direction * (cardWidth + 18);
 
-    isInteractingRef.current = true;
-    window.clearTimeout(interactionTimerRef.current);
     if (direction < 0 && carousel.scrollLeft <= 1 && loopWidth > 0) {
       carousel.scrollLeft = Math.max(0, loopWidth - cardWidth - 18);
     } else if (direction > 0 && nextPosition >= loopWidth && loopWidth > 0) {
       carousel.scrollLeft = 0;
     } else {
-      carousel.scrollTo({ left: nextPosition, behavior: "smooth" });
+      carousel.scrollLeft = nextPosition;
     }
-
-    interactionTimerRef.current = window.setTimeout(() => {
-      isInteractingRef.current = false;
-    }, 2400);
   };
 
   const toggleReaction = async (image, reaction) => {
@@ -411,17 +398,7 @@ const ReportedImagesSection = ({ onOpenImage }) => {
             <p className="reported-feed-message">{t("blog.liveUpdates.empty")}</p>
           ) : (
             <>
-          <div
-            className="reported-carousel-shell"
-            onMouseEnter={() => { isInteractingRef.current = true; }}
-            onMouseLeave={() => { isInteractingRef.current = false; }}
-            onFocus={() => { isInteractingRef.current = true; }}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                isInteractingRef.current = false;
-              }
-            }}
-          >
+          <div className="reported-carousel-shell">
             <button
               type="button"
               className="reported-carousel-arrow reported-carousel-arrow-left"

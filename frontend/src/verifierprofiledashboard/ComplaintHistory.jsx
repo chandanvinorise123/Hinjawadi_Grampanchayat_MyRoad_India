@@ -48,6 +48,69 @@ const ComplaintHistory = ({ complaints = [], onBack, onVerify }) => {
   const { t } = useTranslation(); // ✅ ADDED
   const notRecorded = t('complaint_history.not_recorded');
 
+  const translateStatus = (status) => {
+    const normalized = String(status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
+    const keys = {
+      new: "statusNew",
+      pending: "statusPending",
+      assigned: "statusAssigned",
+      "under action": "statusUnderAction",
+      "in action": "statusInProgress",
+      "in progress": "statusInProgress",
+      "under review": "statusUnderReview",
+      "under verification": "statusUnderVerification",
+      "work completed": "statusWorkCompleted",
+      verified: "statusVerified",
+      resolved: "statusResolved",
+      closed: "statusClosed",
+      rejected: "statusRejected",
+    };
+    const key = keys[normalized];
+    return key ? t(`assignedComplaints.${key}`, { defaultValue: status }) : status;
+  };
+
+  const translatePriority = (priority) => {
+    const normalized = String(priority || "").trim();
+    const keys = {
+      Critical: "priorityCritical",
+      Urgent: "priorityUrgent",
+      Normal: "priorityNormal",
+      High: "priorityHigh",
+      Medium: "priorityMedium",
+      Low: "priorityLow",
+    };
+    const key = keys[normalized];
+    return key ? t(`assignedComplaints.${key}`, { defaultValue: priority }) : priority;
+  };
+
+  const translateDepartment = (department) => {
+    const normalized = String(department || "").trim().toLowerCase().replace(/[_-]+/g, "_");
+    const departments = {
+      roads: "department_roads",
+      drainage: "department_drainage",
+      water: "department_water",
+      electrical: "department_electrical",
+      road_safety: "department_road_safety",
+      infrastructure: "department_infrastructure",
+      sanitation: "department_sanitation",
+    };
+    const key = departments[normalized];
+    return key ? t(`complaint_history.${key}`, { defaultValue: department }) : department;
+  };
+
+  const translateQueue = (queue) => {
+    const normalized = String(queue || "").trim().toLowerCase();
+    const queues = {
+      "new complaints": "queue_new_complaints",
+      "completed work": "queue_completed_work",
+      "work verification": "queue_work_verification",
+      "reverification": "queue_reverification",
+      "assigned complaints": "queue_assigned_complaints",
+    };
+    const key = queues[normalized];
+    return key ? t(`complaint_history.${key}`, { defaultValue: queue }) : queue;
+  };
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedId, setSelectedId] = useState(null);
 
@@ -103,16 +166,14 @@ const ComplaintHistory = ({ complaints = [], onBack, onVerify }) => {
               <div><dt>{t('complaint_history.citizen')}</dt><dd>{selectedItem.citizenName || t('complaint_history.guest')}</dd></div>
               <div><dt>{t('complaint_history.contact')}</dt><dd>{selectedItem.citizenContact || notRecorded}</dd></div>
               <div><dt>{t('complaint_history.email')}</dt><dd>{selectedItem.citizenEmail || selectedItem.citizenProfile?.email || notRecorded}</dd></div>
-              <div><dt>{t('complaint_history.department')}</dt><dd>{selectedItem.department || t('complaint_history.not_assigned')}</dd></div>
-              <div><dt>{t('complaint_history.category')}</dt><dd>{selectedItem.category || notRecorded}</dd></div>
-              <div><dt>{t('complaint_history.issue')}</dt><dd>{selectedItem.issue || notRecorded}</dd></div>
-              <div><dt>{t('complaint_history.priority')}</dt><dd>{selectedItem.priority || t('complaint_history.normal')}</dd></div>
+              <div><dt>{t('complaint_history.department')}</dt><dd>{selectedItem.department ? translateDepartment(selectedItem.department) : t('complaint_history.not_assigned')}</dd></div>
+              <div><dt>{t('complaint_history.category')}</dt><dd>{t(selectedItem.category || 'complaint_history.category_not_specified', { defaultValue: selectedItem.category || notRecorded })}</dd></div>
+              <div><dt>{t('complaint_history.issue')}</dt><dd>{t(selectedItem.issue || selectedItem.issueType || 'complaint_history.issue_not_specified', { defaultValue: selectedItem.issue || selectedItem.issueType || notRecorded })}</dd></div>
+              <div><dt>{t('complaint_history.priority')}</dt><dd>{translatePriority(selectedItem.priority)}</dd></div>
               <div><dt>{t('complaint_history.location')}</dt><dd>{selectedItem.location || t('complaint_history.location_pending')}</dd></div>
-              <div><dt>{t('complaint_history.landmark')}</dt><dd>{selectedItem.landmark || notRecorded}</dd></div>
               <div><dt>{t('complaint_history.submitted')}</dt><dd>{formatDateTime(selectedItem.createdAt || selectedItem.date, notRecorded)}</dd></div>
               <div><dt>{t('complaint_history.assigned_staff')}</dt><dd>{selectedItem.assignedStaff || t('complaint_history.not_assigned')}</dd></div>
               <div><dt>{t('complaint_history.assigned_verifier')}</dt><dd>{selectedItem.assignedVerifier || t('complaint_history.not_assigned')}</dd></div>
-              <div className="vch-detail-wide"><dt>{t('complaint_history.description')}</dt><dd>{selectedItem.description || t('complaint_history.no_description_provided')}</dd></div>
             </dl>
             <div className="vch-detail-evidence">
               <h4>{t('complaint_history.complaint_evidence')}</h4>
@@ -135,13 +196,13 @@ const ComplaintHistory = ({ complaints = [], onBack, onVerify }) => {
               <h3>{t('complaint_history.work_information')}</h3>
             </header>
             <dl className="vch-detail-facts">
-              <div><dt>{t('complaint_history.current_status')}</dt><dd><span className={`vch-status-badge vch-status-${getStatusTone(selectedItem.status)}`}>{selectedItem.status || t('complaint_history.pending')}</span></dd></div>
-              <div><dt>{t('complaint_history.queue')}</dt><dd>{selectedItem.queue || notRecorded}</dd></div>
-              <div><dt>{t('complaint_history.inspection_date')}</dt><dd>{formatDateTime(selectedItem.inspection?.inspectionDate, notRecorded)}</dd></div>
-              <div><dt>{t('complaint_history.completion_date')}</dt><dd>{formatDateTime(selectedItem.inspection?.completionDate, notRecorded)}</dd></div>
-              <div className="vch-detail-wide"><dt>{t('complaint_history.staff_inspection_remarks')}</dt><dd>{selectedItem.inspection?.remarks || t('complaint_history.no_staff_inspection_remarks')}</dd></div>
-              <div className="vch-detail-wide"><dt>{t('complaint_history.action_taken_by_staff')}</dt><dd>{selectedItem.inspection?.actionTaken || t('complaint_history.no_work_action_recorded')}</dd></div>
-              <div className="vch-detail-wide"><dt>{t('complaint_history.verifier_feedback')}</dt><dd>{selectedItem.verifierRemarks || selectedItem.previousRemarks || t('complaint_history.no_verifier_feedback_recorded')}</dd></div>
+              <div><dt>{t('complaint_history.current_status')}</dt><dd><span className={`vch-status-badge vch-status-${getStatusTone(selectedItem.status)}`}>{translateStatus(selectedItem.status)}</span></dd></div>
+              <div><dt>{t('complaint_history.queue')}</dt><dd>{selectedItem.queue ? translateQueue(selectedItem.queue) : notRecorded}</dd></div>
+              {selectedItem.inspection?.inspectionDate && <div><dt>{t('complaint_history.inspection_date')}</dt><dd>{formatDateTime(selectedItem.inspection.inspectionDate, notRecorded)}</dd></div>}
+              {selectedItem.inspection?.completionDate && <div><dt>{t('complaint_history.completion_date')}</dt><dd>{formatDateTime(selectedItem.inspection.completionDate, notRecorded)}</dd></div>}
+              {selectedItem.inspection?.remarks && <div className="vch-detail-wide"><dt>{t('complaint_history.staff_inspection_remarks')}</dt><dd>{selectedItem.inspection.remarks}</dd></div>}
+              {selectedItem.inspection?.actionTaken && <div className="vch-detail-wide"><dt>{t('complaint_history.action_taken_by_staff')}</dt><dd>{selectedItem.inspection.actionTaken}</dd></div>}
+              {(selectedItem.verifierRemarks || selectedItem.previousRemarks) && <div className="vch-detail-wide"><dt>{t('complaint_history.verifier_feedback')}</dt><dd>{selectedItem.verifierRemarks || selectedItem.previousRemarks}</dd></div>}
             </dl>
             <div className="vch-detail-evidence">
               <h4>{t('complaint_history.verifier_decision')}</h4>
@@ -185,9 +246,9 @@ const ComplaintHistory = ({ complaints = [], onBack, onVerify }) => {
                   <tr key={complaint.id}>
                     <td className="vch-mono">{complaint.complaintNumber || t('complaint_history.na')}</td>
                     <td>{complaint.citizenName || t('complaint_history.guest')}</td>
-                    <td>{complaint.issue || complaint.category || notRecorded}</td>
+                    <td>{t(complaint.issue || complaint.issueType || complaint.category || 'complaint_history.issue_not_specified', { defaultValue: complaint.issue || complaint.issueType || complaint.category || notRecorded })}</td>
                     <td>{complaint.location || t('complaint_history.location_pending')}</td>
-                    <td><span className={`vch-status-badge vch-status-${getStatusTone(complaint.status)}`}>{complaint.status || t('complaint_history.pending')}</span></td>
+                    <td><span className={`vch-status-badge vch-status-${getStatusTone(complaint.status)}`}>{translateStatus(complaint.status)}</span></td>
                     <td>{formatDateTime(complaint.updatedAt || complaint.createdAt || complaint.date, notRecorded)}</td>
                     <td>
                       <button

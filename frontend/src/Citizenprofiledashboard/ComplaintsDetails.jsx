@@ -146,7 +146,7 @@ const ComplaintsDetails = ({ onBack, complaints = [] }) => {
                 {filteredComplaints.map((c) => (
                   <tr key={c.id} className="cdp-cd-row">
                     <td className="cdp-cd-mono">{c.complaintNumber}</td>
-                    <td>{c.category}</td>
+                    <td>{t(c.category, { defaultValue: c.category })}</td>
                     <td>
                       <span className={`cdp-cd-badge cdp-cd-badge-${priorityTone[c.priority]}`}>
                         {c.priority}
@@ -186,7 +186,7 @@ const ComplaintsDetails = ({ onBack, complaints = [] }) => {
             <div className="cdp-cd-modal-body">
               {/* 1. Basic Info Grid */}
               <div className="cdp-cd-info-grid">
-                <div className="cdp-cd-info-item"><span>{t('complaint_details.modal_category')}</span><b>{selectedComplaint.category}</b></div>
+                <div className="cdp-cd-info-item"><span>{t('complaint_details.modal_category')}</span><b>{t(selectedComplaint.category, { defaultValue: selectedComplaint.category })}</b></div>
                 <div className="cdp-cd-info-item"><span>{t('complaint_details.modal_priority')}</span><b className={`cdp-cd-text-${priorityTone[selectedComplaint.priority]}`}>{selectedComplaint.priority}</b></div>
                 <div className="cdp-cd-info-item"><span>{t('complaint_details.modal_current_status')}</span><b className={`cdp-cd-text-${statusToneMap[selectedComplaint.status]}`}>{selectedComplaint.status}</b></div>
                 <div className="cdp-cd-info-item"><span>{t('complaint_details.modal_date_submitted')}</span><b>{selectedComplaint.date}</b></div>
