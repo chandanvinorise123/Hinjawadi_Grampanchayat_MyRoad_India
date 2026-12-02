@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./Notification.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { API_BASE_URL, markDashboardNotificationRead } from "../utils/dashboardApi";
 
 const NotificationMonitoring = ({
   onBack,
@@ -13,6 +13,8 @@ const NotificationMonitoring = ({
   const [loading, setLoading] = useState(true);
   const [selectedNotif, setSelectedNotif] = useState(initialNotification);
   const [filterType, setFilterType] = useState("All");
+  const [markingReadId, setMarkingReadId] = useState("");
+  const [readError, setReadError] = useState("");
 
   // ✅ Helper to translate notification types while keeping internal logic intact
   const getTypeLabel = (type) => {
@@ -25,6 +27,24 @@ const NotificationMonitoring = ({
       "Complaint Resolved": t('notification_monitoring.type_complaint_resolved'),
       "Complaint Closed": t('notification_monitoring.type_complaint_closed'),
       "Rework Required": t('notification_monitoring.type_rework_required'),
+      "Pending Complaint Alert": t('notification_monitoring.type_pending_complaint_alert'),
+      "Complaint Verification Accepted": t('notification_monitoring.type_complaint_verification_accepted'),
+      "Reverification Requested": t('notification_monitoring.type_reverification_requested'),
+      "Complaint Verification Rejected": t('notification_monitoring.type_complaint_verification_rejected'),
+      "Complaint Rework Requested": t('notification_monitoring.type_complaint_rework_requested'),
+      "Complaint Submitted for Verification": t('notification_monitoring.type_complaint_submitted_for_verification'),
+      "Complaint Accepted": t('notification_monitoring.type_complaint_accepted'),
+      "Complaint Assigned": t('notification_monitoring.type_complaint_assigned'),
+      "Complaint Assignment Changed": t('notification_monitoring.type_complaint_assignment_changed'),
+      "Complaint Reassigned": t('notification_monitoring.type_complaint_reassigned'),
+      "Contact Message Received": t('notification_monitoring.type_contact_message_received'),
+      "Complaint Priority Changed": t('notification_monitoring.type_complaint_priority_changed'),
+      "Critical Complaint Alert": t('notification_monitoring.type_critical_complaint_alert'),
+      "Complaint Status Changed": t('notification_monitoring.type_complaint_status_changed'),
+      "Complaint Work Started": t('notification_monitoring.type_complaint_work_started'),
+      "Complaint Work Updated": t('notification_monitoring.type_complaint_work_updated'),
+      "New Complaint Received": t('notification_monitoring.type_new_complaint_received'),
+      "Complaint Details Updated": t('notification_monitoring.type_complaint_details_updated'),
     };
     return map[type] || type;
   };
@@ -100,16 +120,57 @@ const NotificationMonitoring = ({
       "Rework Required": "Correction required",
     };
 
-    return shortMessages[notif.type] ||
-      (notif.text || notif.message || "").replace(
-        /^(.{0,42}).*$/,
-        "$1"
-      ).trim();
+    if (shortMessages[notif.type]) return shortMessages[notif.type];
+
+    const complaintNumber = String(notif.complaintNumber || "").trim();
+    const message = String(notif.text || notif.message || "");
+    const text = (complaintNumber
+      ? message.split(complaintNumber).join("")
+      : message)
+      .replace(/^\s*[:\-–—|]\s*/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return text.length > 42 ? `${text.slice(0, 42)}...` : text;
   };
 
   const getShortComplaintNumber = (complaintNumber) => {
     const value = String(complaintNumber || "").trim();
     return value;
+  };
+
+  const markSelectedNotificationRead = async () => {
+    if (!selectedNotif || selectedNotif.isRead) return true;
+    setMarkingReadId(selectedNotif.id);
+    setReadError("");
+    try {
+      await markDashboardNotificationRead(selectedNotif.id);
+      setNotifications((current) => current.map((notification) => (
+        notification.id === selectedNotif.id
+          ? { ...notification, isRead: true }
+          : notification
+      )));
+      return true;
+    } catch (error) {
+      console.error("Failed to mark notification as read:", error);
+      setReadError(t("notification_monitoring.error_mark_read"));
+      return false;
+    } finally {
+      setMarkingReadId("");
+    }
+  };
+
+  const closeSelectedNotification = async () => {
+    if (!selectedNotif || markingReadId) return;
+    if (await markSelectedNotificationRead()) setSelectedNotif(null);
+  };
+
+  const openComplaintFromNotification = async () => {
+    const notification = selectedNotif;
+    if (!notification || markingReadId) return;
+    if (await markSelectedNotificationRead()) {
+      setSelectedNotif(null);
+      onOpenComplaint(notification);
+    }
   };
 
   // ✅ Updated to use browser's active locale for better i18n support
@@ -198,19 +259,23 @@ const NotificationMonitoring = ({
                       {formatRelativeDate(notif.createdAt || notif.time)}
                     </td>
                     <td>
-                      <span className={`nm-badge nm-badge-${getToneClass(notif.type)}`}>
+                      <span
+                        className={`nm-badge nm-badge-${getToneClass(notif.type)}`}
+                        title={getTypeLabel(notif.type)}
+                      >
                         {getTypeLabel(notif.type)}
                       </span>
                     </td>
                     <td className="nm-message-text">
                       {!notif.isRead && <span className="nm-unread-dot"></span>}
-                      {notif.contactMessage?.subject
-                        ? notif.contactMessage.subject
-                        : getShortMessage(notif)}
+                      {notif.contactMessage?.message || getShortMessage(notif)}
                     </td>
                     <td className="nm-mono">
                       {notif.contactMessage ? (
-                        notif.contactMessage.subject
+                        getShortComplaintNumber(
+                          notif.contactMessage.contactMessageNumber ||
+                            t('notification_monitoring.na')
+                        )
                       ) : notif.complaintNumber ? (
                         <button
                           className="nm-complaint-link"
@@ -224,13 +289,16 @@ const NotificationMonitoring = ({
                     </td>
                     <td>
                       <span className={`nm-status ${notif.isRead ? "read" : "unread"}`}>
-                        {notif.isRead ? t('notification_monitoring.status_read') : t('notification_monitoring.status_new')}
+                        {notif.isRead ? t('notification_monitoring.status_read') : t('notification_monitoring.status_unread')}
                       </span>
                     </td>
                     <td>
                       <button 
                         className="nm-view-btn"
-                        onClick={() => setSelectedNotif(notif)}
+                        onClick={() => {
+                          setReadError("");
+                          setSelectedNotif(notif);
+                        }}
                       >
                         {t('notification_monitoring.view_details')}
                       </button>
@@ -245,7 +313,7 @@ const NotificationMonitoring = ({
 
       {/* Overlay Modal for Full Details */}
       {selectedNotif && (
-        <div className="nm-modal-overlay" onClick={() => setSelectedNotif(null)}>
+        <div className="nm-modal-overlay" onClick={closeSelectedNotification}>
           <div className="nm-modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="nm-modal-header">
               <div>
@@ -254,7 +322,7 @@ const NotificationMonitoring = ({
                 </span>
                 <h3>{t('notification_monitoring.modal_title')}</h3>
               </div>
-              <button className="nm-modal-close" onClick={() => setSelectedNotif(null)}>✕</button>
+              <button className="nm-modal-close" onClick={closeSelectedNotification} disabled={Boolean(markingReadId)}>✕</button>
             </div>
 
             <div className="nm-modal-body">
@@ -276,6 +344,13 @@ const NotificationMonitoring = ({
                 </div>
                 {selectedNotif.contactMessage ? (
                   <>
+                    <div className="nm-detail-item">
+                      <span>{t('notification_monitoring.contact_message_number')}</span>
+                      <b className="nm-mono">
+                        {selectedNotif.contactMessage.contactMessageNumber ||
+                          t('notification_monitoring.na')}
+                      </b>
+                    </div>
                     <div className="nm-detail-item">
                       <span>{t('notification_monitoring.citizen_name')}</span>
                       <b>{selectedNotif.contactMessage.name}</b>
@@ -308,6 +383,7 @@ const NotificationMonitoring = ({
                   </b>
                 </div>
               </div>
+              {readError && <p className="nm-read-error" role="alert">{readError}</p>}
             </div>
 
             <div className="nm-modal-footer">
@@ -315,15 +391,13 @@ const NotificationMonitoring = ({
                 <button
                   className="nm-view-btn"
                   type="button"
-                  onClick={() => {
-                    setSelectedNotif(null);
-                    onOpenComplaint(selectedNotif);
-                  }}
+                  onClick={openComplaintFromNotification}
+                  disabled={Boolean(markingReadId)}
                 >
                   {t('notification_monitoring.view_complaint_details')}
                 </button>
               )}
-              <button className="nm-modal-close-btn" onClick={() => setSelectedNotif(null)}>
+              <button className="nm-modal-close-btn" onClick={closeSelectedNotification} disabled={Boolean(markingReadId)}>
                 {t('notification_monitoring.close')}
               </button>
             </div>

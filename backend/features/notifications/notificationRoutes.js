@@ -8,6 +8,7 @@ const Complaint = require("../../models/Complaint");
 const User = require("../../models/user");
 const { createNotifications } = require("../../services/notificationService");
 const requirePushAuth = require("../../middleware/requirePushAuth");
+const { ensureContactMessageNumber } = require("../contact/contactMessageNumber");
 
 // Helper function to format time (e.g., "2 hours ago")
 const getTimeAgo = (date) => {
@@ -52,34 +53,48 @@ router.get("/", async (req, res) => {
 
     const notifications = await Notification.find(query)
       .populate("complaintId", "complaintNumber status createdAt date")
-      .populate("contactMessageId", "name email mobile subject message createdAt")
+      .populate(
+        "contactMessageId",
+        "name email mobile subject message contactMessageNumber createdAt"
+      )
       .sort({ createdAt: -1 })
       .limit(50);
 
-    const formatted = notifications.map((n) => ({
-      id: String(n._id),
-      type: n.type,
-      text: n.message,
-      time: getTimeAgo(n.createdAt),
-      createdAt: n.createdAt || n.complaintId?.createdAt || null,
-      complaintId: n.complaintId?._id ? String(n.complaintId._id) : null,
-      complaintNumber: n.complaintId?.complaintNumber || "",
-      complaintStatus: n.complaintId?.status || "",
-      contactMessageId: n.contactMessageId?._id ? String(n.contactMessageId._id) : null,
-      contactMessage: n.contactMessageId?._id
-        ? {
-            id: String(n.contactMessageId._id),
-            name: n.contactMessageId.name,
-            email: n.contactMessageId.email,
-            mobile: n.contactMessageId.mobile,
-            subject: n.contactMessageId.subject,
-            message: n.contactMessageId.message,
-            createdAt: n.contactMessageId.createdAt,
-          }
-        : null,
-      recipientId: n.userId ? String(n.userId) : null,
-      isRead: n.isRead,
-    }));
+    const formatted = await Promise.all(
+      notifications.map(async (n) => {
+        const contactMessage = n.contactMessageId;
+        const contactMessageNumber = await ensureContactMessageNumber(
+          contactMessage?._id ? contactMessage : null
+        );
+        return {
+          id: String(n._id),
+          type: n.type,
+          text: n.message,
+          time: getTimeAgo(n.createdAt),
+          createdAt: n.createdAt || n.complaintId?.createdAt || null,
+          complaintId: n.complaintId?._id ? String(n.complaintId._id) : null,
+          complaintNumber: n.complaintId?.complaintNumber || "",
+          complaintStatus: n.complaintId?.status || "",
+          contactMessageId: contactMessage?._id
+            ? String(contactMessage._id)
+            : null,
+          contactMessage: contactMessage?._id
+            ? {
+                id: String(contactMessage._id),
+                name: contactMessage.name,
+                email: contactMessage.email,
+                mobile: contactMessage.mobile,
+                subject: contactMessage.subject,
+                message: contactMessage.message,
+                contactMessageNumber,
+                createdAt: contactMessage.createdAt,
+              }
+            : null,
+          recipientId: n.userId ? String(n.userId) : null,
+          isRead: n.isRead,
+        };
+      })
+    );
 
     res.json({
       success: true,

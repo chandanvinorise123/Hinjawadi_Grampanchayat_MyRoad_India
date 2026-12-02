@@ -9,6 +9,38 @@ const PRIORITY_OPTIONS = ["Critical", "Urgent", "Normal"];
 const ComplaintManagement = ({ onBack }) => {
   const { t } = useTranslation(); // ✅ ADDED
 
+  const translateStatus = (status) => {
+    const statusKeys = {
+      new: "statusNew",
+      pending: "statusPending",
+      assigned: "statusAssigned",
+      "under action": "statusUnderAction",
+      rejected: "statusRejected",
+      verified: "statusVerified",
+      resolved: "statusResolved",
+      closed: "statusClosed",
+      "in progress": "statusInProgress",
+      "under review": "statusUnderReview",
+      "work completed": "statusWorkCompleted",
+      "under verification": "statusUnderVerification",
+    };
+    const key = statusKeys[String(status || "").trim().toLowerCase()];
+    return key ? t(`assignedComplaints.${key}`, { defaultValue: status }) : status;
+  };
+
+  const translatePriority = (priority) => {
+    const priorityKeys = {
+      Critical: "priorityCritical",
+      Urgent: "priorityUrgent",
+      Normal: "priorityNormal",
+      High: "priorityHigh",
+      Medium: "priorityMedium",
+      Low: "priorityLow",
+    };
+    const key = priorityKeys[String(priority || "").trim()];
+    return key ? t(`assignedComplaints.${key}`, { defaultValue: priority }) : priority;
+  };
+
   // State
   const [complaints, setComplaints] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
@@ -164,11 +196,11 @@ const ComplaintManagement = ({ onBack }) => {
         </div>
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
           <option value="All">{t('complaint_management.all_statuses')}</option>
-          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+          {STATUS_OPTIONS.map(s => <option key={s} value={s}>{translateStatus(s)}</option>)}
         </select>
         <select value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)}>
           <option value="All">{t('complaint_management.all_priorities')}</option>
-          {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}
+          {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{translatePriority(p)}</option>)}
         </select>
       </div>
 
@@ -198,10 +230,14 @@ const ComplaintManagement = ({ onBack }) => {
               filteredComplaints.map(c => (
                 <tr key={c.id}>
                   <td className="cm-mono">{c.complaintNumber}</td>
-                  <td><strong>{c.issue}</strong><br/><small>{c.category}</small></td>
+                  <td>
+                    <strong>{t(c.issue || "complaint_management.issue_not_specified", { defaultValue: c.issue || t("complaint_management.issue_not_specified") })}</strong>
+                    <br />
+                    <small>{t(c.category || "complaint_management.category_not_specified", { defaultValue: c.category || t("complaint_management.category_not_specified") })}</small>
+                  </td>
                   <td>{c.location}</td>
-                  <td><span className={`cm-badge cm-priority-${getPriorityColor(c.priority)}`}>{c.priority}</span></td>
-                  <td><span className={`cm-badge cm-status-${getStatusColor(c.status)}`}>{c.status}</span></td>
+                  <td><span className={`cm-badge cm-priority-${getPriorityColor(c.priority)}`}>{translatePriority(c.priority)}</span></td>
+                  <td><span className={`cm-badge cm-status-${getStatusColor(c.status)}`}>{translateStatus(c.status)}</span></td>
                   <td>{c.assignedStaff || <span className="cm-unassigned">{t('complaint_management.unassigned')}</span>}</td>
                   <td className="cm-mono">{c.date}</td>
                   <td>
@@ -229,7 +265,7 @@ const ComplaintManagement = ({ onBack }) => {
               <div className="cm-modal-section">
                 <h4>{t('complaint_management.modal_issue_details')}</h4>
                 <p><strong>{t('complaint_management.modal_citizen')}</strong> {selectedComplaint.citizenName}</p>
-                <p><strong>{t('complaint_management.modal_category')}</strong> {selectedComplaint.category}</p>
+                <p><strong>{t('complaint_management.modal_category')}</strong> {t(selectedComplaint.category || "complaint_management.category_not_specified", { defaultValue: selectedComplaint.category || t("complaint_management.category_not_specified") })}</p>
                 <p><strong>{t('complaint_management.modal_location')}</strong> {selectedComplaint.location}</p>
                 <p><strong>{t('complaint_management.modal_description')}</strong> {selectedComplaint.description}</p>
                 <p><strong>{t('complaint_management.modal_photos')}</strong> {selectedComplaint.photos}</p>
@@ -242,14 +278,14 @@ const ComplaintManagement = ({ onBack }) => {
                 <div className="cm-form-group">
                   <label>{t('complaint_management.modal_set_priority')}</label>
                   <select value={selectedComplaint.priority} onChange={(e) => setSelectedComplaint({...selectedComplaint, priority: e.target.value})}>
-                    {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{p}</option>)}
+                    {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{translatePriority(p)}</option>)}
                   </select>
                 </div>
 
                 <div className="cm-form-group">
                   <label>{t('complaint_management.modal_update_status')}</label>
                   <select value={selectedComplaint.status} onChange={(e) => setSelectedComplaint({...selectedComplaint, status: e.target.value})}>
-                    {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                    {STATUS_OPTIONS.map(s => <option key={s} value={s}>{translateStatus(s)}</option>)}
                   </select>
                 </div>
 

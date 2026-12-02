@@ -27,6 +27,12 @@ const contactMessageSchema = new mongoose.Schema(
       trim: true,
       maxlength: 100,
     },
+    contactMessageNumber: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
     message: {
       type: String,
       required: true,

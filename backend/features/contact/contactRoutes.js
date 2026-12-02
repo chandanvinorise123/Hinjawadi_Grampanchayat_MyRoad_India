@@ -3,19 +3,10 @@ const router = express.Router();
 
 const ContactMessage = require("../../models/ContactMessage");
 const Notification = require("../../models/Notification");
-
-const allowedSubjects = new Set([
-  "pothole",
-  "safety",
-  "waterlogging",
-  "streetlight",
-  "maintenance",
-  "tracking",
-  "project",
-  "gis",
-  "technical",
-  "other",
-]);
+const {
+  allowedSubjects,
+  getNextContactMessageNumber,
+} = require("./contactMessageNumber");
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 router.post("/", async (req, res) => {
@@ -54,12 +45,14 @@ router.post("/", async (req, res) => {
       });
     }
 
+    const contactMessageNumber = await getNextContactMessageNumber(subject);
     const contactMessage = await ContactMessage.create({
       name,
       email,
       mobile,
       subject,
       message,
+      contactMessageNumber,
     });
 
     try {
@@ -78,6 +71,7 @@ router.post("/", async (req, res) => {
       success: true,
       message: "Your message was sent successfully.",
       contactMessageId: String(contactMessage._id),
+      contactMessageNumber,
     });
   } catch (error) {
     console.error("Contact message submission error:", error);

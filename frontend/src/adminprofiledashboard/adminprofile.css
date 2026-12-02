@@ -352,85 +352,6 @@
   font-size: 0.8rem;
 }
 
-/* ================= PREFERENCES ================= */
-.ap-preferences-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-}
-
-.ap-pref-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ap-pref-item label {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: #475569;
-}
-
-.ap-pref-item select {
-  padding: 10px 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  background: #f8fafc;
-  font-size: 0.9rem;
-}
-
-/* ================= TOGGLE SWITCH ================= */
-.ap-toggle {
-  position: relative;
-  display: inline-block;
-  width: 50px;
-  height: 26px;
-  cursor: pointer;
-}
-
-.ap-toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.ap-toggle-slider {
-  position: absolute;
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: #cbd5e1;
-  transition: 0.3s;
-  border-radius: 26px;
-}
-
-.ap-toggle-slider:before {
-  position: absolute;
-  content: "";
-  height: 20px;
-  width: 20px;
-  left: 3px;
-  bottom: 3px;
-  background: white;
-  transition: 0.3s;
-  border-radius: 50%;
-}
-
-.ap-toggle input:checked + .ap-toggle-slider {
-  background: #10b981;
-}
-
-.ap-toggle input:checked + .ap-toggle-slider:before {
-  transform: translateX(24px);
-}
-
-.ap-toggle input:disabled + .ap-toggle-slider {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* ================= FORM ACTIONS ================= */
 .ap-form-actions {
   display: flex;
@@ -477,8 +398,7 @@
 /* ================= RESPONSIVE ================= */
 @media (max-width: 768px) {
   .ap-form-grid,
-  .ap-info-grid,
-  .ap-preferences-grid {
+  .ap-info-grid {
     grid-template-columns: 1fr;
   }
 

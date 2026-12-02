@@ -71,7 +71,7 @@ const CompletedWork = ({ complaints, loadError, onBack }) => {
                       <span className="cw-table-subtitle">{item.citizenName || t('completed_work.citizen_not_available')}</span>
                     </td>
                     <td>
-                      <b>{item.issue || item.category || t('completed_work.issue_not_specified')}</b>
+                      <b>{t(item.issue || item.category || 'completed_work.issue_not_specified', { defaultValue: item.issue || item.category || t('completed_work.issue_not_specified') })}</b>
                       <span className="cw-table-subtitle">{item.location || t('completed_work.location_pending')}</span>
                     </td>
                     <td>{item.assignedStaff || t('completed_work.not_assigned')}</td>

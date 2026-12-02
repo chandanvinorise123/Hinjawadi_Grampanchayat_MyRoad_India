@@ -1245,9 +1245,23 @@
 .map-dashboard-complaint-overlay {
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  z-index: 2000;
+  pointer-events: auto;
   padding: 8px;
   background: rgba(13, 31, 48, 0.18);
+}
+
+.has-active-complaint-overlay .admin-map-right-controls {
+  z-index: 2001;
+  pointer-events: none;
+}
+
+.has-active-complaint-overlay .home-leaflet-fullscreen-button {
+  pointer-events: auto;
+}
+
+.has-active-complaint-overlay .admin-map-pin-indicators {
+  visibility: hidden;
 }
 
 .map-dashboard-complaint-overlay .map-dashboard-complaint-dialog {

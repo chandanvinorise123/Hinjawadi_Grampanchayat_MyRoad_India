@@ -194,7 +194,7 @@ const NewComplaints = ({ complaints, staffOptions = [], onAction, onBack }) => {
                     <td>
                       <div className="nc-category">
                         <span className="nc-cat-dot" style={{ background: getCategoryColor(c.category) }}></span>
-                        {c.category}
+                        {t(c.category || 'new_complaints.category_not_specified', { defaultValue: c.category || t('new_complaints.category_not_specified') })}
                       </div>
                     </td>
                     <td>

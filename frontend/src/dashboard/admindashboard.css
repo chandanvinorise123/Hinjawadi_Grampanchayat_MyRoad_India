@@ -1228,6 +1228,7 @@
     max-width: none;
     height: auto;
   }
+
 }
 
 /* ============================================================
@@ -1269,6 +1270,26 @@
 .ad-panel-head { display: flex; justify-content: space-between; align-items: center; padding: 20px 22px; border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
 .ad-panel-head h3 { font-size: 15.5px; }
 .ad-panel-link { font-size: 12.5px; font-weight: 700; color: var(--navy-800); }
+.ad-map-panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+}
+.ad-map-panel-head h3 { min-width: 0; }
+.ad-map-panel-head .ad-panel-link { justify-self: end; white-space: nowrap; }
+.ad-map-pin-instruction {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  color: #666;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .ad-map-panel-head { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .ad-map-pin-instruction { grid-column: 1 / -1; white-space: normal; }
+}
 
 /* Role Count Chips */
 .ad-role-counts { display: flex; gap: 12px; flex-wrap: wrap; padding: 18px 22px 4px; }

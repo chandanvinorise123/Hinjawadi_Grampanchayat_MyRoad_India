@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./StaffVerifierProfile.css";
 import { API_BASE_URL } from "../utils/dashboardApi";
+import { StaffUserWorkHistory } from "./StaffWorkMonitoring";
 
 const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList = [] }) => {
   const { t } = useTranslation(); // ✅ ADDED
@@ -9,6 +10,7 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
   // ✅ NEW: Manage view mode (list vs detail). Defaults to list if usersList is provided.
   const [viewMode, setViewMode] = useState(usersList.length > 0 ? "list" : "detail");
   const [currentUserId, setCurrentUserId] = useState(userId);
+  const [historyUser, setHistoryUser] = useState(null);
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -114,8 +116,8 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
   // ================= TABLE VIEW =================
   if (viewMode === "list" && usersList.length > 0) {
     return (
-      <div className="svp-full-page">
-        <div className="svp-page-container">
+      <div className="svp-full-page svp-full-page--list">
+        <div className="svp-page-container svp-page-container--list">
           <div className="svp-header">
             <div className="svp-header-info">
               <button className="svp-back-btn" onClick={onBack}>{t('staff_verifier_profile.back_to_dashboard')}</button>
@@ -149,6 +151,7 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
                     <th>{t('staff_verifier_profile.col_department')}</th>
                     <th>{t('staff_verifier_profile.col_assigned_area')}</th>
                     <th>{t('staff_verifier_profile.col_status')}</th>
+                    <th>{t('staff_verifier_profile.col_work_history')}</th>
                     <th>{t('staff_verifier_profile.col_action')}</th>
                   </tr>
                 </thead>
@@ -166,6 +169,19 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
                         </span>
                       </td>
                       <td>
+                        <button
+                          type="button"
+                          className="svp-history-btn"
+                          aria-label={t('staff_verifier_profile.view_work_history_for', { name: user.name })}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setHistoryUser(user);
+                          }}
+                        >
+                          {t('staff_verifier_profile.view_work_history')}
+                        </button>
+                      </td>
+                      <td>
                         <button 
                           className="svp-btn-primary" 
                           onClick={(e) => { e.stopPropagation(); setCurrentUserId(user.id); setViewMode("detail"); }}
@@ -179,6 +195,13 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
               </table>
             )}
           </div>
+          {historyUser && (
+            <StaffUserWorkHistory
+              key={historyUser.id || historyUser._id}
+              user={historyUser}
+              onClose={() => setHistoryUser(null)}
+            />
+          )}
         </div>
       </div>
     );

@@ -170,7 +170,7 @@ const ComplaintVerification = ({ onBack }) => {
             {complaints.map(c => (
               <tr key={c.id}>
                 <td className="cv-mono">{c.complaintNumber}</td>
-                <td><strong>{c.issue}</strong><br/><small className="cv-subtext">{c.location}</small></td>
+                <td><strong>{t(c.issue || c.category || 'complaint_verification.issue_not_specified', { defaultValue: c.issue || c.category || t('complaint_verification.issue_not_specified') })}</strong><br/><small className="cv-subtext">{c.location}</small></td>
                 <td>{c.staffName}</td>
                 <td>
                   <div className="cv-mini-tracker">

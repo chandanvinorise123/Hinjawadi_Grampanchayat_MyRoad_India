@@ -314,7 +314,7 @@ const ComplaintDetails = ({
                       <tr key={complaint._id || complaint.id}>
                         <td style={{ fontWeight: "600", color: "#2e6cb0" }}>{complaint.complaintNumber}</td>
                         <td>{complaint.citizenName || t('complaint_details_admin.guest')}</td>
-                        <td>{complaint.category}</td>
+                        <td>{t(complaint.category || 'complaint_details_admin.category_not_specified', { defaultValue: complaint.category || t('complaint_details_admin.category_not_specified') })}</td>
                         <td>{typeof complaint.location === "string" ? complaint.location : complaint.location?.address || t('complaint_details_admin.col_location')}</td>
                         {isAssignedList && (
                           <>

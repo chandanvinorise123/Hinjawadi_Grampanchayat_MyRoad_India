@@ -254,7 +254,7 @@ const ComplaintAssigned = ({
                   {filteredComplaints.length ? filteredComplaints.map((complaint) => (
                     <tr key={complaint.id}>
                       <td className="vd-mono">{complaint.complaintNumber || "—"}</td>
-                      <td>{complaint.issue || complaint.category || t('complaint_assigned.not_specified')}</td>
+                    <td>{t(complaint.issue || complaint.category || 'complaint_assigned.not_specified', { defaultValue: complaint.issue || complaint.category || t('complaint_assigned.not_specified') })}</td>
                       <td>{complaint.location || t('complaint_assigned.location_pending')}</td>
                       <td>{complaint.assignedVerifier || t('complaint_assigned.not_assigned')}</td>
                       <td>{complaint.assignedStaff || t('complaint_assigned.not_assigned')}</td>

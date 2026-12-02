@@ -235,7 +235,6 @@ const STAFF_MAP_ALLOWED_PHOTO_TYPES = new Set([
 const StaffMapWorkUpload = ({
   complaint,
   onSubmitWork,
-  onFormOpenChange,
   translate,
   staffName,
   boundaryGeoJson,
@@ -396,8 +395,7 @@ const StaffMapWorkUpload = ({
     filePickerFullscreenElementRef.current = null;
     clearFullscreenFallback();
     setIsFormOpen(false);
-    onFormOpenChange?.(false);
-  }, [clearFullscreenFallback, clearPhotos, isSaving, onFormOpenChange, stopRearCamera]);
+  }, [clearFullscreenFallback, clearPhotos, isSaving, stopRearCamera]);
 
   const restoreFilePickerView = useCallback(() => {
     const portalContainer = filePickerPortalContainerRef.current;
@@ -481,8 +479,7 @@ const StaffMapWorkUpload = ({
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
     photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.preview));
     clearFullscreenFallback();
-    onFormOpenChange?.(false);
-  }, [clearFullscreenFallback, onFormOpenChange]);
+  }, [clearFullscreenFallback]);
 
   const addPhoto = (file) => {
     if (!file) return false;
@@ -950,7 +947,6 @@ const StaffMapWorkUpload = ({
             setCameraError("");
             setFormPortalContainer(resolveFormPortalContainer(event.currentTarget));
             setIsFormOpen(true);
-            onFormOpenChange?.(true);
           }}
         >
           {translate("staff_dashboard.map_upload_work_photo")}
@@ -1740,15 +1736,10 @@ const StaffDashboard = () => {
           </div>
 
           <div className="sd-panel sd-map-panel" id="map-section" style={{ marginTop: "24px" }}>
-              <div className="sd-panel-head">
+              <div className="sd-panel-head sd-map-panel-head">
                 <h3>{t('staff_dashboard.assigned_locations', { ward: staff.ward })}</h3>
+                <span className="sd-map-head-hint">💡 {t("admin_dashboard.map_click_pin_legend")}</span>
                 <span className="sd-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredStaffMapComplaints.length })}</span>
-              </div>
-              <div className="sd-map-legend">
-                <span>📍 {t("admin_dashboard.map_red_pins_legend")}</span>
-                <span><i className="verification-map-legend-pin" aria-hidden="true" />{t("admin_dashboard.map_verification_pins_legend")}</span>
-                <span><i className="rework-map-legend-pin" aria-hidden="true" />{t("admin_dashboard.map_rework_pins_legend")}</span>
-                <span className="sd-map-legend-hint">💡 {t("admin_dashboard.map_click_pin_legend")}</span>
               </div>
               {boundaryError && (
                 <div className="sd-map-error" role="alert">
@@ -1776,12 +1767,11 @@ const StaffDashboard = () => {
                       setMapStatusFilter("All");
                       setMapReportedRange("all");
                     }}
-                    renderPopupActions={(complaint, onFormOpenChange) => (
+                    renderPopupActions={(complaint) => (
                       <StaffMapWorkUpload
                         key={`${complaint.id}-staff-work-upload`}
                         complaint={complaint}
                         onSubmitWork={handleSubmitMapWorkForVerification}
-                        onFormOpenChange={onFormOpenChange}
                         translate={t}
                         staffName={staff.name}
                         boundaryGeoJson={boundaryGeoJson}

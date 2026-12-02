@@ -1693,7 +1693,7 @@ const AdminDashboard = () => {
   const [mapStatusFilter, setMapStatusFilter] = useState("All");
   const [mapReportedRange, setMapReportedRange] = useState("all");
   const [searchTerm, setSearchTerm] = useState(""); const [categoryFilter, setCategoryFilter] = useState("All"); const [priorityFilter, setPriorityFilter] = useState("All");
-  const [showAddUser, setShowAddUser] = useState(false); const [editingUserId, setEditingUserId] = useState(null);
+  const [showAddUser, setShowAddUser] = useState(false);
   const [newUser, setNewUser] = useState(emptyUser);
   const [showAddAdmin, setShowAddAdmin] = useState(false); const [editingAdminId, setEditingAdminId] = useState(null);
   const [newAdmin, setNewAdmin] = useState(emptyAdmin);
@@ -1703,6 +1703,7 @@ const AdminDashboard = () => {
   const [showProfile, setShowProfile] = useState(false); const [showCompletedWork, setShowCompletedWork] = useState(false);
   const [showStaffVerifierProfile, setShowStaffVerifierProfile] = useState(false); const [showComplaintVerification, setShowComplaintVerification] = useState(false);
   const [showStaffMonitoring, setShowStaffMonitoring] = useState(false); const [selectedUserProfile, setSelectedUserProfile] = useState(null);
+  const [showVerifierMonitoring, setShowVerifierMonitoring] = useState(false);
   const [showComplaintManagement, setShowComplaintManagement] = useState(false); const [showComplaintDetails, setShowComplaintDetails] = useState(false);
   const [complaintListType, setComplaintListType] = useState("new"); const [showReports, setShowReports] = useState(false);
   const [showNotificationMonitoring, setShowNotificationMonitoring] = useState(false); const [initialNotification, setInitialNotification] = useState(null);
@@ -1718,6 +1719,7 @@ const AdminDashboard = () => {
   const closeAllViews = useCallback(() => {
     setShowProfile(false); setShowAdminManagement(false); setShowComplaintManagement(false); setShowComplaintVerification(false);
     setShowComplaintDetails(false); setShowStaffMonitoring(false); setShowCompletedWork(false); setShowReports(false);
+    setShowVerifierMonitoring(false);
     setShowStaffVerifierProfile(false); setShowNotificationMonitoring(false);
   }, []);
   const openView = (setter) => { closeAllViews(); setter(true); };
@@ -1726,6 +1728,26 @@ const AdminDashboard = () => {
     closeAllViews();
     setActiveNav("dashboard");
   }, [closeAllViews]);
+  const handleMapComplaintFocused = useCallback(() => {
+    const nextSearchParams = new URLSearchParams(location.search);
+    if (!nextSearchParams.has("complaintId")) return;
+    nextSearchParams.delete("complaintId");
+    const nextSearch = nextSearchParams.toString();
+    navigate(
+      {
+        pathname: location.pathname,
+        search: nextSearch ? `?${nextSearch}` : "",
+        hash: location.hash,
+      },
+      { replace: true, state: location.state }
+    );
+  }, [
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+  ]);
 
   useEffect(() => {
     let isMounted = true;
@@ -2019,23 +2041,17 @@ const AdminDashboard = () => {
 
   const saveUser = async (e) => {
     e.preventDefault(); setUserMessage({ type: "", text: "" });
-    const isEditing = Boolean(editingUserId);
-    // FIX: password is only mandatory when creating (form says "leave blank to keep current" when editing).
-    if (!newUser.name.trim() || !newUser.contact.trim() || !newUser.email.trim() || (!isEditing && !newUser.password.trim())) { showMessage("error", t("admin_dashboard.error_all_fields_required")); return; }
+    if (!newUser.name.trim() || !newUser.contact.trim() || !newUser.email.trim() || !newUser.password.trim()) { showMessage("error", t("admin_dashboard.error_all_fields_required")); return; }
     try {
-      const url = isEditing ? `${API_BASE_URL}/users/${editingUserId}` : `${API_BASE_URL}/users`; const method = isEditing ? "PUT" : "POST";
-      const payload = { ...newUser };
-      if (isEditing && !payload.password.trim()) delete payload.password;
-      const response = await fetch(url, { method, headers: getAuthHeaders(), body: JSON.stringify(payload) }); const data = await response.json();
+      const response = await fetch(`${API_BASE_URL}/users`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(newUser) }); const data = await response.json();
       if (response.ok && data.success) {
-        if (isEditing) { setUsers((current) => current.map((u) => (u.id === editingUserId ? normalizeId(data.user) : u))); showMessage("success", t("admin_dashboard.success_user_updated", { name: data.user.name })); }
-        else { setUsers((current) => [normalizeId(data.user), ...current]); showMessage("success", t("admin_dashboard.success_user_registered", { name: data.user.name })); }
-        setNewUser(emptyUser); setShowAddUser(false); setEditingUserId(null);
+        setUsers((current) => [normalizeId(data.user), ...current]);
+        showMessage("success", t("admin_dashboard.success_user_registered", { name: data.user.name }));
+        setNewUser(emptyUser); setShowAddUser(false);
       } else showMessage("error", data.message || t("admin_dashboard.error_operation_failed"));
     } catch (err) { console.error("Failed to save user:", err); showMessage("error", t("admin_dashboard.error_server_unreachable")); }
   };
 
-  const editUser = (user) => { setNewUser({ name: user.name, role: user.role, contact: user.contact, email: user.email, password: "" }); setEditingUserId(user.id); setShowAddUser(true); };
   const resetUserPassword = async (id) => {
     if (!newPassword.trim()) { showMessage("error", t("admin_dashboard.error_password_empty")); return; }
     try {
@@ -2162,6 +2178,27 @@ const AdminDashboard = () => {
   const missingCoordinateCount = complaints.filter((complaint) => !hasValidMapCoordinates(complaint)).length;
 
   const resetMapFilters = () => { setMapStatusFilter("All"); setMapReportedRange("all"); };
+  const handleOpenComplaintOnMap = (complaint) => {
+    const complaintId =
+      complaint.id || complaint._id || complaint.complaintNumber;
+    if (!complaintId) {
+      showMessage("error", t("admin_dashboard.error_complaint_not_found"));
+      return;
+    }
+
+    const nextSearchParams = new URLSearchParams(location.search);
+    nextSearchParams.set("complaintId", String(complaintId));
+    returnToDashboard();
+    resetMapFilters();
+    navigate(
+      {
+        pathname: location.pathname,
+        search: `?${nextSearchParams.toString()}`,
+        hash: location.hash,
+      },
+      { state: null }
+    );
+  };
   const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   // FIX: guard against empty/undefined name (previously could throw on undefined .split)
   const initials = String(admin.name || "").split(" ").filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -2205,6 +2242,7 @@ const AdminDashboard = () => {
             <button type="button" className={`ad-sb-link ad-sb-sublink ${activeNav === "completed-work" ? "active" : ""}`} onClick={() => selectView("completed-work", setShowCompletedWork)}><span className="ad-sb-text">🛠️ {t("completed_work.title")}</span><span className="ad-sb-badge">{completedWorkCount}</span></button>
           </div>
         )}
+        <button type="button" className={`ad-sb-link ${activeNav === "verifier-monitoring" ? "active" : ""}`} onClick={() => selectView("verifier-monitoring", setShowVerifierMonitoring)}><span className="ad-sb-text">🔎 {t("admin_dashboard.verifier_work_monitoring")}</span><span className="ad-sb-badge">{adminVerifierOptions.length}</span></button>
         <button type="button" className={`ad-sb-link ${activeNav === "staff-monitoring" ? "active" : ""}`} onClick={() => selectView("staff-monitoring", setShowStaffMonitoring)}><span className="ad-sb-text">👷 {t("admin_dashboard.staff_work_monitoring")}</span><span className="ad-sb-badge">{adminStaffOptions.length}</span></button>
       </nav>
       <div className="ad-sb-label">{t("admin_dashboard.insights")}</div>
@@ -2243,7 +2281,8 @@ const AdminDashboard = () => {
   if (showComplaintVerification) return renderWithSidebar(<ComplaintVerification onBack={returnToDashboard} />);
   if (showCompletedWork) return renderWithSidebar(<CompletedWork complaints={complaints} onBack={returnToDashboard} />);
   if (showComplaintDetails) return renderWithSidebar(<ComplaintDetails listType={complaintListType || "new"} key={complaintListType || `detail-${String(complaints.find((complaint) => String(complaint.id) === String(selectedId))?.id || "list")}`} complaint={complaintListType ? null : complaints.find((complaint) => String(complaint.id) === String(selectedId))} staffOptions={adminStaffOptions} verifierOptions={adminVerifierOptions} assignmentsLoading={usersLoading} assignmentsError={usersLoadError} onComplaintUpdated={handleComplaintUpdated} onBack={() => { setSelectedId(null); returnToDashboard(); }} />);
-  if (showStaffMonitoring) return renderWithSidebar(<StaffWorkMonitoring onBack={returnToDashboard} />);
+  if (showVerifierMonitoring) return renderWithSidebar(<StaffWorkMonitoring onBack={returnToDashboard} onOpenComplaintOnMap={handleOpenComplaintOnMap} monitoringRole="verifier" />);
+  if (showStaffMonitoring) return renderWithSidebar(<StaffWorkMonitoring onBack={returnToDashboard} onOpenComplaintOnMap={handleOpenComplaintOnMap} />);
   if (showReports) return renderWithSidebar(<ReportsManagement onBack={returnToDashboard} />);
   if (showAdminManagement) return renderWithSidebar(<AdminManagement onBack={returnToDashboard} />);
   if (showStaffVerifierProfile) return renderWithSidebar(<StaffVerifierProfile userId={selectedUserProfile?.id} role={selectedUserProfile?.role || "staff"} usersList={users} onUserUpdated={handleManagedUserUpdated} onBack={() => { setSelectedUserProfile(null); returnToDashboard(); }} />);
@@ -2323,14 +2362,14 @@ const AdminDashboard = () => {
           <div className="ad-panel ad-form-panel" id="user-mgmt">
             <div className="ad-panel-head">
               <h3>{t("admin_dashboard.staff_verifier_management")}</h3>
-              <button className="ad-btn-primary small" type="button" onClick={() => { setShowAddUser(true); setEditingUserId(null); setNewUser(emptyUser); }}>
+              <button className="ad-btn-primary small" type="button" onClick={() => { setShowAddUser(true); setNewUser(emptyUser); }}>
                 + {t("admin_dashboard.add_staff_verifier")}
               </button>
             </div>
 
             {showAddUser && (
               <form className="ad-new-form-vertical" onSubmit={saveUser}>
-                <h4>{t(editingUserId ? "admin_dashboard.user_form_edit_title" : "admin_dashboard.user_form_add_title")}</h4>
+                <h4>{t("admin_dashboard.user_form_add_title")}</h4>
                 <div className="ad-vertical-field">
                   <label>{t("admin_dashboard.form_full_name")}</label>
                   <input type="text" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} required />
@@ -2350,15 +2389,15 @@ const AdminDashboard = () => {
                   <input type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} required />
                 </div>
                 <div className="ad-vertical-field">
-                  <label>{t(editingUserId ? "admin_dashboard.form_new_password_keep_current" : "admin_dashboard.form_password")}</label>
+                  <label>{t("admin_dashboard.form_password")}</label>
                   <div className="ad-password-row">
-                    <input type="text" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required={!editingUserId} />
-                    {!editingUserId && <button type="button" className="ad-btn-outline small" onClick={() => setNewUser({ ...newUser, password: generatePassword() })}>🎲 {t("admin_dashboard.form_generate_password")}</button>}
+                    <input type="text" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required />
+                    <button type="button" className="ad-btn-outline small" onClick={() => setNewUser({ ...newUser, password: generatePassword() })}>🎲 {t("admin_dashboard.form_generate_password")}</button>
                   </div>
                 </div>
                 <div className="ad-form-actions">
-                  <button className="ad-btn-outline" type="button" onClick={() => { setShowAddUser(false); setEditingUserId(null); }}>{t("admin_dashboard.form_cancel")}</button>
-                  <button className="ad-btn-primary" type="submit">{t(editingUserId ? "admin_dashboard.form_update_user" : "admin_dashboard.form_register_user")} →</button>
+                  <button className="ad-btn-outline" type="button" onClick={() => { setShowAddUser(false); setNewUser(emptyUser); }}>{t("admin_dashboard.form_cancel")}</button>
+                  <button className="ad-btn-primary" type="submit">{t("admin_dashboard.form_register_user")} →</button>
                 </div>
               </form>
             )}
@@ -2387,7 +2426,6 @@ const AdminDashboard = () => {
                           <td><span className={`ad-badge ad-badge-${roleTone[u.role]}`}>{t(u.role === "staff" ? "admin_dashboard.role_staff" : "admin_dashboard.role_verifier")}</span></td>
                           <td>{u.contact}</td>
                           <td>
-                            <button className="ad-btn-outline small" onClick={() => editUser(u)}>✏️</button>
                             <button className="ad-icon-btn small danger" onClick={() => setConfirmDeleteUserId(u.id)}>🗑️</button>
                           </td>
                         </tr>
@@ -2616,22 +2654,12 @@ const AdminDashboard = () => {
 
           {/* ================= MAP DASHBOARD (BOTTOM OF PAGE) ================= */}
           <div className="ad-panel ad-form-panel" id="map-dashboard">
-            <div className="ad-panel-head">
+            <div className="ad-panel-head ad-map-panel-head">
               <h3>🗺️ {t("admin_dashboard.map_dashboard_complaint_locations")}</h3>
+              <div className="ad-map-pin-instruction">
+                💡 {t("admin_dashboard.map_click_pin_legend")}
+              </div>
               <span className="ad-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredMapComplaints.length })}</span>
-            </div>
-
-            <div style={{ display: "flex", gap: "16px", marginBottom: "12px", fontSize: "0.85rem", flexWrap: "wrap" }}>
-              <span>📍 {t("admin_dashboard.map_red_pins_legend")}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                <i className="verification-map-legend-pin" aria-hidden="true" />
-                {t("admin_dashboard.map_verification_pins_legend")}
-              </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                <i className="rework-map-legend-pin" aria-hidden="true" />
-                {t("admin_dashboard.map_rework_pins_legend")}
-              </span>
-              <span style={{ marginLeft: "auto", color: "#666" }}>💡 {t("admin_dashboard.map_click_pin_legend")}</span>
             </div>
 
             {boundaryError && (
@@ -2663,6 +2691,7 @@ const AdminDashboard = () => {
               statusOptions={statusOptions}
               onResetFilters={resetMapFilters}
               focusComplaintId={mapFocusComplaintId}
+              onComplaintFocused={handleMapComplaintFocused}
             />
 
             {missingCoordinateCount > 0 && (

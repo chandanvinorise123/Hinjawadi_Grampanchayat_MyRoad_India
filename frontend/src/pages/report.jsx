@@ -7,6 +7,7 @@ import ReportLeafletMap from "../components/maps/ReportLeafletMap";
 import "./report.css";
 import PhotoDetection from "../components/PhotoDetection";
 import { API_BASE_URL } from "../utils/dashboardApi";
+import { getPhotonFeatureLabel, PHOTON_API_URL } from "../utils/photonGeocoding";
 
 const categories = [
   {
@@ -131,16 +132,6 @@ const defaultCenter = {
 const INITIAL_LIVE_LOCATION_ZOOM = 15;
 
 const BOUNDARY_URL = "/boundaries/hinjavadi.geojson";
-const PHOTON_API_URL = "https://photon.komoot.io";
-
-const getPhotonFeatureLabel = (properties = {}) =>
-  [...new Set([
-    properties.name,
-    [properties.street, properties.housenumber].filter(Boolean).join(" "),
-    properties.city || properties.town || properties.village || properties.district,
-    properties.state,
-  ].filter(Boolean))]
-    .join(", ");
 
 const ReportIssue = () => {
   const { t } = useTranslation();

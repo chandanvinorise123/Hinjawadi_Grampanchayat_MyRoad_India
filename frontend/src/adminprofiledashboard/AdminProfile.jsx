@@ -36,13 +36,6 @@ const AdminProfile = ({ adminId = "", onBack }) => {
     confirmPassword: "",
   });
 
-  // Preferences Form State
-  const [preferences, setPreferences] = useState({
-    language: "English",
-    theme: "Light",
-    emailNotifications: true,
-  });
-
   const showMessage = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: "", text: "" }), 3000);
@@ -73,11 +66,6 @@ const AdminProfile = ({ adminId = "", onBack }) => {
             profilePhoto: toMediaUrl(admin.profilePhoto),
             address: getAddressString(admin.address || admin.location),
           });
-          setPreferences({
-            language: admin.language || "English",
-            theme: admin.theme || "Light",
-            emailNotifications: admin.emailNotifications ?? true,
-          });
         }
       } catch (err) {
         console.error("Failed to fetch profile:", err);
@@ -90,7 +78,7 @@ const AdminProfile = ({ adminId = "", onBack }) => {
   }, [adminId, t]);
 
   // ==========================================
-  // UPDATE PROFILE (Personal + Preferences)
+  // UPDATE PROFILE
   // ==========================================
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
@@ -98,7 +86,7 @@ const AdminProfile = ({ adminId = "", onBack }) => {
       const response = await fetch(`${API_BASE_URL}/admin/profile/${adminId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, ...preferences }),
+        body: JSON.stringify(formData),
       });
       const data = await response.json();
       if (response.ok && data.success) {
@@ -434,63 +422,6 @@ const AdminProfile = ({ adminId = "", onBack }) => {
         </form>
       </div>
 
-      {/* ================= 4. PREFERENCES ================= */}
-      <div className="ap-section">
-        <div className="ap-section-head">
-          <h3>{t('admin_profile.preferences.title')}</h3>
-        </div>
-
-        <div className="ap-preferences-grid">
-          <div className="ap-pref-item">
-            <label>{t('admin_profile.preferences.language')}</label>
-            <select
-              value={preferences.language}
-              onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
-              disabled={!editMode}
-            >
-              <option value="English">{t('admin_profile.preferences.english')}</option>
-              <option value="Hindi">{t('admin_profile.preferences.hindi')}</option>
-              <option value="Marathi">{t('admin_profile.preferences.marathi')}</option>
-            </select>
-          </div>
-
-          <div className="ap-pref-item">
-            <label>{t('admin_profile.preferences.theme')}</label>
-            <select
-              value={preferences.theme}
-              onChange={(e) => setPreferences({ ...preferences, theme: e.target.value })}
-              disabled={!editMode}
-            >
-              <option value="Light">{t('admin_profile.preferences.light')}</option>
-              <option value="Dark">{t('admin_profile.preferences.dark')}</option>
-            </select>
-          </div>
-
-          <div className="ap-pref-item">
-            <label>{t('admin_profile.preferences.email_notifications')}</label>
-            <label className="ap-toggle">
-              <input
-                type="checkbox"
-                checked={preferences.emailNotifications}
-                onChange={(e) => setPreferences({ ...preferences, emailNotifications: e.target.checked })}
-                disabled={!editMode}
-              />
-              <span className="ap-toggle-slider"></span>
-            </label>
-          </div>
-        </div>
-
-        {editMode && (
-          <div className="ap-form-actions">
-            <button type="button" className="ap-btn-outline" onClick={() => setEditMode(false)}>
-              {t('admin_profile.personal_info.cancel')}
-            </button>
-            <button type="button" className="ap-btn-primary" onClick={handleProfileUpdate}>
-              {t('admin_profile.preferences.save_preferences')}
-            </button>
-          </div>
-        )}
-      </div>
     </div>
   );
 };

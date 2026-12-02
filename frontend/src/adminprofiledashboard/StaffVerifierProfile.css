@@ -362,8 +362,10 @@
 
 .svp-table {
   width: 100%;
+  min-width: 1000px;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  table-layout: fixed;
+  font-size: 0.82rem;
 }
 
 .svp-table th {
@@ -371,14 +373,45 @@
   color: #475569;
   font-weight: 600;
   text-align: left;
-  padding: 14px 16px;
+  padding: 11px 12px;
   border-bottom: 2px solid #e2e8f0;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
 }
 
+.svp-table th:nth-child(1),
+.svp-table td:nth-child(1) { width: 15%; }
+.svp-table th:nth-child(2),
+.svp-table td:nth-child(2) { width: 21%; }
+.svp-table th:nth-child(3),
+.svp-table td:nth-child(3) { width: 12%; }
+.svp-table th:nth-child(4),
+.svp-table td:nth-child(4) { width: 12%; }
+.svp-table th:nth-child(5),
+.svp-table td:nth-child(5) { width: 12%; }
+.svp-table th:nth-child(6),
+.svp-table td:nth-child(6) { width: 9%; }
+.svp-table th:nth-child(7),
+.svp-table td:nth-child(7) { width: 10%; }
+.svp-table th:nth-child(8),
+.svp-table td:nth-child(8) { width: 9%; }
+
 .svp-table td {
-  padding: 14px 16px;
+  padding: 11px 12px;
   border-bottom: 1px solid #f1f5f9;
   color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.svp-table .svp-status-badge {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+.svp-table .svp-btn-primary {
+  padding: 7px 9px;
+  font-size: 0.76rem;
+  white-space: nowrap;
 }
 
 .svp-table tbody tr {
@@ -388,6 +421,22 @@
 
 .svp-table tbody tr:hover {
   background: #f8fafc;
+}
+
+.svp-history-btn {
+  padding: 6px 8px;
+  border: 1px solid #b8dedd;
+  border-radius: 6px;
+  background: #e7f5f4;
+  color: #126d70;
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.svp-history-btn:hover {
+  background: #d7eeec;
 }
 
 .svp-empty-state {
@@ -411,4 +460,25 @@
     linear-gradient(180deg, var(--bg-from) 0%, var(--bg-mid) 50%, var(--bg-to) 100%);
   background-size: 20px 20px, 100% 100%;
   background-repeat: repeat, no-repeat;
+}
+
+.svp-full-page--list {
+  padding: 20px;
+}
+
+.svp-page-container--list {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  padding: 24px;
+}
+
+@media (max-width: 768px) {
+  .svp-full-page--list {
+    padding: 12px;
+  }
+
+  .svp-page-container--list {
+    padding: 18px;
+  }
 }
