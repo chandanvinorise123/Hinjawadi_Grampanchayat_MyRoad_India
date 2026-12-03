@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./adminprofile.css";
-import { API_BASE_URL, toMediaUrl, uploadProfilePhoto } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { toMediaUrl, uploadProfilePhoto } from "../utils/dashboardApi";
 
 // ✅ HELPER: Safely extract address string whether it's an object or plain string
 const getAddressString = (addr) => {
@@ -53,7 +54,7 @@ const AdminProfile = ({ adminId = "", onBack }) => {
       }
       try {
         setLoading(true);
-        const response = await fetch(`${API_BASE_URL}/admin/profile/${adminId}`);
+        const response = await apiFetch(`/admin/profile/${adminId}`);
         const data = await response.json();
         if (response.ok && data.success) {
           const admin = data.admin;
@@ -83,7 +84,7 @@ const AdminProfile = ({ adminId = "", onBack }) => {
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch(`${API_BASE_URL}/admin/profile/${adminId}`, {
+      const response = await apiFetch(`/admin/profile/${adminId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -115,7 +116,7 @@ const AdminProfile = ({ adminId = "", onBack }) => {
       return;
     }
     try {
-      const response = await fetch(`${API_BASE_URL}/admin/change-password/${adminId}`, {
+      const response = await apiFetch(`/admin/change-password/${adminId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

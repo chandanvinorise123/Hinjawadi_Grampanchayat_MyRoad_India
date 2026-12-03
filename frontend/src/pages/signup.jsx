@@ -2,13 +2,10 @@ import React, { useState } from "react";
 import "./signup.css";
 import { useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { apiFetch } from "../utils/apiClient";
 import bannerImageEn from "../assets/su.png";
 import bannerImageHi from "../assets/su-hi.png";
 import bannerImageMr from "../assets/su-mr.png";
-
-
-// Base URL for backend API
-const API_BASE_URL = "http://localhost:3200/api/auth";
 
 // Indian mobile number: 10 digits, starting with 6-9
 const MOBILE_REGEX = /^[6-9]\d{9}$/;
@@ -82,7 +79,7 @@ const bannerImage =
     setSignupLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/signup`, {
+      const response = await apiFetch("/auth/signup", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

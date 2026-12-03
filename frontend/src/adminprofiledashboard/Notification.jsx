@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./Notification.css";
-import { API_BASE_URL, markDashboardNotificationRead } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { markDashboardNotificationRead } from "../utils/dashboardApi";
 
 const NotificationMonitoring = ({
   onBack,
@@ -55,7 +56,7 @@ const NotificationMonitoring = ({
     const fetchNotifications = async () => {
       try {
         const token = localStorage.getItem("token");
-        const response = await fetch(`${API_BASE_URL}/notifications`, {
+        const response = await apiFetch("/notifications", {
           headers: {
             "Content-Type": "application/json",
             "Authorization": token ? `Bearer ${token}` : "",

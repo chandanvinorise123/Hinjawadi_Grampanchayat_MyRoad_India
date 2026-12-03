@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import "./PhotoDetection.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 
 const PhotoDetection = ({
   onPhotoVerified,
@@ -123,7 +123,7 @@ const PhotoDetection = ({
         formData.append("accuracy", capturedLocation.accuracy);
       }
 
-      const response = await fetch(`${API_BASE_URL}/photos/verify-image`, {
+      const response = await apiFetch("/photos/verify-image", {
         method: "POST",
         body: formData,
       });
@@ -293,7 +293,7 @@ const PhotoDetection = ({
   const uploadNormalPhoto = async (photoId, file, capturedLocation) => {
     const formData = new FormData();
     formData.append("image", file);
-    const response = await fetch(`${API_BASE_URL}/photos/upload`, {
+    const response = await apiFetch("/photos/upload", {
       method: "POST",
       body: formData,
     });

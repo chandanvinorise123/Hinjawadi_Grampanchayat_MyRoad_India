@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./ComplaintManagement.css";
-import { API_BASE_URL, fetchDashboard, getStoredUser, getUserId, updateDashboardComplaint } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { fetchDashboard, getStoredUser, getUserId, updateDashboardComplaint } from "../utils/dashboardApi";
 
 const STATUS_OPTIONS = ["New", "Pending", "Under Verification", "Under Action", "Resolved"];
 const PRIORITY_OPTIONS = ["Critical", "Urgent", "Normal"];
@@ -62,7 +63,7 @@ const ComplaintManagement = ({ onBack }) => {
     setLoadError("");
     Promise.all([
       fetchDashboard("admin", getUserId(getStoredUser())),
-      fetch(`${API_BASE_URL}/users?role=staff,verifier`).then(async (response) => {
+      apiFetch("/users?role=staff,verifier").then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.success === false) {
           throw new Error(data.message || t('complaint_management.error_load_users'));

@@ -7,7 +7,8 @@ import {
   Marker,
   useJsApiLoader,
 } from "@react-google-maps/api";
-import { API_BASE_URL, toMediaUrl } from "../../utils/dashboardApi";
+import { apiFetch } from "../../utils/apiClient";
+import { toMediaUrl } from "../../utils/dashboardApi";
 import logo from "../../assets/logo.jpeg";
 import {
   getComplaintMapMarkerScale,
@@ -207,8 +208,8 @@ export const HomeComplaintPopup = ({
     setSawThisError(false);
     try {
       const complaintId = complaint.id || complaint._id;
-      const response = await fetch(
-        `${API_BASE_URL}/map/complaints/${encodeURIComponent(complaintId)}/saw-this`,
+      const response = await apiFetch(
+        `/map/complaints/${encodeURIComponent(complaintId)}/saw-this`,
         {
           method: "POST",
           headers: {

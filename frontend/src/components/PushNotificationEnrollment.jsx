@@ -4,14 +4,11 @@ import {
   listenForForegroundPush,
   registerPushToken,
 } from "../firebase/firebaseConfig";
+import { apiFetch } from "../utils/apiClient";
 import "./PushNotificationEnrollment.css";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3200/api";
-const PUSH_API_URL = `${API_BASE_URL}/push/devices`;
-const PUSH_STATUS_URL = `${API_BASE_URL}/push/status`;
-
 const getPushServiceStatus = async () => {
-  const response = await fetch(PUSH_STATUS_URL);
+  const response = await apiFetch("/push/status");
   const result = await response.json().catch(() => null);
   if (!response.ok || !result?.success) {
     throw new Error(result?.message || "Unable to check push notification availability.");
@@ -32,7 +29,7 @@ const readStoredUser = () => {
 
 const registerDevice = async (activeSession) => {
   const deviceToken = await registerPushToken();
-  const response = await fetch(PUSH_API_URL, {
+  const response = await apiFetch("/push/devices", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

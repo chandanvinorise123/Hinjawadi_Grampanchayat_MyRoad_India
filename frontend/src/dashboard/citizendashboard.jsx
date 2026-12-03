@@ -12,11 +12,9 @@ import Notifications from "../Citizenprofiledashboard/Notifications";
 import RecentActivity from "../Citizenprofiledashboard/RecentActivity";
 import UpdatedComplaints from "../adminprofiledashboard/UpdatedComplaints";
 import DashboardComplaintsMap from "../components/maps/DashboardComplaintsMap";
-import {
-  API_BASE_URL,
-} from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 
-const API_URL = `${API_BASE_URL}/complaints`;
+const API_PATH = "/complaints";
 const REPORT_ROUTE = "/reportissue";
 const CITIZEN_DASHBOARD_VIEW_KEY = "citizenDashboardActiveView";
 
@@ -352,6 +350,7 @@ const CitizenDashboard = () => {
   const handleLogout = () => {
     if (window.confirm(t("citizenDashboard.confirmLogout"))) {
       localStorage.removeItem("user");
+      localStorage.removeItem("token");
       sessionStorage.removeItem(CITIZEN_DASHBOARD_VIEW_KEY);
       window.dispatchEvent(new Event("authChange"));
       navigate("/login");
@@ -376,12 +375,12 @@ const CitizenDashboard = () => {
 
     setComplaintsError("");
 
-    const requestUrl = `${API_URL}/my/${encodeURIComponent(
+    const requestPath = `${API_PATH}/my/${encodeURIComponent(
       String(citizenId)
     )}`;
 
     try {
-      const response = await fetch(requestUrl, {
+      const response = await apiFetch(requestPath, {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -464,11 +463,11 @@ const CitizenDashboard = () => {
     setTrackedComplaint(null);
 
     try {
-      const requestUrl = `${API_URL}/track/${encodeURIComponent(
+      const requestPath = `${API_PATH}/track/${encodeURIComponent(
         complaintId
       )}`;
 
-      const response = await fetch(requestUrl, {
+      const response = await apiFetch(requestPath, {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -565,7 +564,7 @@ const CitizenDashboard = () => {
         body.append("images", newComplaint.photo);
       }
 
-      const response = await fetch(API_URL, {
+      const response = await apiFetch(API_PATH, {
         method: "POST",
         body,
       });
@@ -580,8 +579,8 @@ const CitizenDashboard = () => {
 
       await fetchMyComplaints();
 
-      const dashboardResponse = await fetch(
-        `${API_BASE_URL}/dashboard/citizen?userId=${encodeURIComponent(
+      const dashboardResponse = await apiFetch(
+        `/dashboard/citizen?userId=${encodeURIComponent(
           citizenId
         )}`,
         {
@@ -663,8 +662,8 @@ const CitizenDashboard = () => {
     }
 
     try {
-      const response = await fetch(
-        `${API_URL}/${encodeURIComponent(id)}`,
+      const response = await apiFetch(
+        `${API_PATH}/${encodeURIComponent(id)}`,
         {
           method: "PUT",
           headers: {
@@ -708,8 +707,8 @@ const CitizenDashboard = () => {
     }
 
     try {
-      const response = await fetch(
-        `${API_URL}/${encodeURIComponent(id)}`,
+      const response = await apiFetch(
+        `${API_PATH}/${encodeURIComponent(id)}`,
         {
           method: "DELETE",
           headers: {
@@ -773,8 +772,8 @@ const CitizenDashboard = () => {
 
     const loadCitizenDashboard = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/dashboard/citizen?userId=${encodeURIComponent(
+        const response = await apiFetch(
+          `/dashboard/citizen?userId=${encodeURIComponent(
             citizenId
           )}`,
           {

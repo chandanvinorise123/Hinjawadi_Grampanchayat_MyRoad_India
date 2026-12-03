@@ -27,7 +27,7 @@ Complaint creation and updates send a generic push alert to all enrolled account
 Configure these values without committing secrets:
 
 - Frontend: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, and `VITE_FIREBASE_VAPID_KEY`.
-- Frontend API origin: `VITE_API_BASE_URL` (defaults to `http://localhost:3200/api`).
+- Frontend API base URL: set `VITE_API_BASE_URL=https://backendhinjawadi.myroadindia.com/api` in `frontend/.env` for local builds and in the hosting project's build environment for production. Git ignores `.env`. If developing against the local backend, set `VITE_API_BASE_URL=http://localhost:3200/api` in `frontend/.env.development.local`. Restart Vite or rebuild after changing the URL.
 - Backend: `JWT_SECRET`, `FIREBASE_SERVICE_ACCOUNT_PATH` (defaults to `backend/config/serviceAccountKey.json` when started from the backend directory), `FRONTEND_ORIGINS` (comma-separated frontend origins allowed by CORS), and `PENDING_COMPLAINT_ALERT_DAYS` (defaults to 7).
 
 Keep the Firebase service-account JSON out of source control. The backend must be able to reach Firebase and MongoDB, and its CORS configuration must allow the deployed frontend origin. Login tokens expire after 30 days; users must sign in again after expiry.

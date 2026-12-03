@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { GoogleMap, Marker, useJsApiLoader } from "@react-google-maps/api";
-import { API_BASE_URL, toMediaUrl } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { toMediaUrl } from "../utils/dashboardApi";
 import ComplaintMapInfoWindow from "../components/maps/ComplaintMapInfoWindow";
 import { getComplaintMapMarkerIcon } from "../components/maps/complaintMapMarker";
 import "./GuestComplaintDetails.css";
@@ -43,8 +44,8 @@ const GuestComplaintDetails = () => {
     setComplaint(null);
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/complaints/track/${encodeURIComponent(requestedNumber)}`
+      const response = await apiFetch(
+        `/complaints/track/${encodeURIComponent(requestedNumber)}`
       );
       const result = await response.json();
       if (!response.ok || !result.success) {

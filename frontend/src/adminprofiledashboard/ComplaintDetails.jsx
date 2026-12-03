@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./ComplaintDetails.css";
-import { API_BASE_URL, updateDashboardComplaint } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { updateDashboardComplaint } from "../utils/dashboardApi";
 import ComplaintLocationMap from "../components/maps/ComplaintLocationMap";
 import ComplaintImage from "../verifierprofiledashboard/ComplaintImage";
 
@@ -157,7 +158,7 @@ const ComplaintDetails = ({
       try {
         setListError("");
         const token = localStorage.getItem("token");
-        const response = await fetch(`${API_BASE_URL}/complaints`, {
+        const response = await apiFetch("/complaints", {
           headers: { "Authorization": token ? `Bearer ${token}` : "" }
         });
         const data = await response.json();

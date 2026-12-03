@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { API_BASE_URL, toMediaUrl } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { toMediaUrl } from "../utils/dashboardApi";
 import "./blog.css";
 const REPORT_ROUTE = "/reportissue";
 
@@ -173,8 +174,8 @@ const ReportedImagesSection = ({ onOpenImage }) => {
       if (initialLoad || document.visibilityState === "visible") {
         initialLoad = false;
         try {
-          const response = await fetch(
-            `${API_BASE_URL}/blog/feed?clientId=${encodeURIComponent(clientId)}`,
+          const response = await apiFetch(
+            `/blog/feed?clientId=${encodeURIComponent(clientId)}`,
             { headers: { Accept: "application/json" } }
           );
           const data = await response.json();
@@ -273,8 +274,8 @@ const ReportedImagesSection = ({ onOpenImage }) => {
     setPendingActions((current) => new Set(current).add(image.id));
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/blog/feed/${image.complaintId}/${image.imageIndex}/like`,
+      const response = await apiFetch(
+        `/blog/feed/${image.complaintId}/${image.imageIndex}/like`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -328,8 +329,8 @@ const ReportedImagesSection = ({ onOpenImage }) => {
     setPendingActions((current) => new Set(current).add(image.id));
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/blog/feed/${image.complaintId}/${image.imageIndex}/comments`,
+      const response = await apiFetch(
+        `/blog/feed/${image.complaintId}/${image.imageIndex}/comments`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },

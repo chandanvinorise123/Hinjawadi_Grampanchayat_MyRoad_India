@@ -151,6 +151,7 @@ const Navbar = () => {
     setIsLanguageOpen(false);
     setIsMobileMenuOpen(false);
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
     window.dispatchEvent(new Event("authChange"));
     setUser(null);
     navigate("/");

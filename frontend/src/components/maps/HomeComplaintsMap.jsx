@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import HomeLeafletComplaintsMap from "./HomeLeafletComplaintsMap";
 import "./ComplaintLocationMap.css";
-import { API_BASE_URL, toMediaUrl } from "../../utils/dashboardApi";
+import { apiFetch } from "../../utils/apiClient";
+import { toMediaUrl } from "../../utils/dashboardApi";
 import { getHomeComplaintMapPinType } from "./homeComplaintMapPinType";
 import { filterHomeComplaints } from "./homeComplaintMapFilters";
 import getHomeMapClientId from "../../utils/homeMapClientId";
@@ -75,8 +76,8 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
 
     const fetchComplaints = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/map/complaints?includeUnlocated=true${
+        const response = await apiFetch(
+          `/map/complaints?includeUnlocated=true${
             clientId ? `&clientId=${encodeURIComponent(clientId)}` : ""
           }`,
           { cache: "no-store" }

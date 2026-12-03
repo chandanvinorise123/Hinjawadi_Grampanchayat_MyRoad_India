@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./AdminManagement.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 
 const AdminManagement = ({ onBack }) => {
   const { t } = useTranslation(); // ✅ ADDED
@@ -54,27 +54,27 @@ const AdminManagement = ({ onBack }) => {
       setLoading(true);
       try {
         if (activeTab === "overview") {
-          const res = await fetch(`${API_BASE_URL}/admin/overview`);
+          const res = await apiFetch("/admin/overview");
           const data = await res.json();
           if (data.success) setOverview(data.stats);
         } else if (activeTab === "users") {
-          const res = await fetch(`${API_BASE_URL}/users`);
+          const res = await apiFetch("/users");
           const data = await res.json();
           if (data.success) setUsers(data.users);
         } else if (activeTab === "categories") {
-          const res = await fetch(`${API_BASE_URL}/admin/categories`);
+          const res = await apiFetch("/admin/categories");
           const data = await res.json();
           if (data.success) setCategories(data.categories);
         } else if (activeTab === "config") {
-          const res = await fetch(`${API_BASE_URL}/admin/config`);
+          const res = await apiFetch("/admin/config");
           const data = await res.json();
           if (data.success) setConfig(data.config);
         } else if (activeTab === "qrcodes") {
-          const res = await fetch(`${API_BASE_URL}/admin/qrcodes`);
+          const res = await apiFetch("/admin/qrcodes");
           const data = await res.json();
           if (data.success) setQrcodes(data.qrcodes);
         } else if (activeTab === "activity") {
-          const res = await fetch(`${API_BASE_URL}/admin/activity`);
+          const res = await apiFetch("/admin/activity");
           const data = await res.json();
           if (data.success) setActivity(data);
         }
@@ -93,7 +93,7 @@ const AdminManagement = ({ onBack }) => {
   // 1. USERS CRUD
   const toggleUserStatus = async (id, currentStatus) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/users/${id}/status`, {
+      const res = await apiFetch(`/admin/users/${id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: !currentStatus }),
@@ -114,7 +114,7 @@ const AdminManagement = ({ onBack }) => {
   const deleteUser = async (id) => {
     if (!window.confirm(t('admin_management.msg_confirm_delete_user'))) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/users/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/users/${id}`, { method: "DELETE" });
       const data = await res.json();
       if (data.success) {
         setUsers(users.filter(u => getId(u) !== id));
@@ -132,7 +132,7 @@ const AdminManagement = ({ onBack }) => {
   const addCategory = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/categories`, {
+      const res = await apiFetch("/admin/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newCategory),
@@ -153,7 +153,7 @@ const AdminManagement = ({ onBack }) => {
 
   const toggleCategoryStatus = async (id, currentStatus) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/categories/${id}`, {
+      const res = await apiFetch(`/admin/categories/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: !currentStatus }),
@@ -172,7 +172,7 @@ const AdminManagement = ({ onBack }) => {
   const deleteCategory = async (id) => {
     if (!window.confirm(t('admin_management.msg_confirm_delete_category'))) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/categories/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/admin/categories/${id}`, { method: "DELETE" });
       const data = await res.json();
       if (data.success) {
         setCategories(categories.filter(c => getId(c) !== id));
@@ -190,7 +190,7 @@ const AdminManagement = ({ onBack }) => {
   const saveConfig = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/config`, {
+      const res = await apiFetch("/admin/config", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
@@ -212,7 +212,7 @@ const AdminManagement = ({ onBack }) => {
   const addQRCode = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/qrcodes`, {
+      const res = await apiFetch("/admin/qrcodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newQR),
@@ -233,7 +233,7 @@ const AdminManagement = ({ onBack }) => {
 
   const toggleQRStatus = async (id, currentStatus) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/qrcodes/${id}`, {
+      const res = await apiFetch(`/admin/qrcodes/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: !currentStatus }),
@@ -252,7 +252,7 @@ const AdminManagement = ({ onBack }) => {
   const deleteQRCode = async (id) => {
     if (!window.confirm(t('admin_management.msg_confirm_delete_qr'))) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/qrcodes/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/admin/qrcodes/${id}`, { method: "DELETE" });
       const data = await res.json();
       if (data.success) {
         setQrcodes(qrcodes.filter(qr => getId(qr) !== id));

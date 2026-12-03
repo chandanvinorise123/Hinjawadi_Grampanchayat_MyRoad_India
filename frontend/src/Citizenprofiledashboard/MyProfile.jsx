@@ -3,13 +3,13 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import "./MyProfile.css";
+import { apiFetch } from "../utils/apiClient";
 import {
-  API_BASE_URL,
   toMediaUrl,
   uploadProfilePhoto,
 } from "../utils/dashboardApi";
 
-const API_URL = `${API_BASE_URL}/auth/users`;
+const API_PATH = "/auth/users";
 const MOBILE_REGEX = /^[6-9]\d{9}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -117,8 +117,8 @@ const MyProfile = ({ onBack }) => {
 
     const loadProfile = async () => {
       try {
-        const response = await fetch(
-          `${API_URL}/${storedUser.id}`,
+        const response = await apiFetch(
+          `${API_PATH}/${storedUser.id}`,
           {
             headers: getAuthHeaders(),
           }
@@ -290,8 +290,8 @@ const MyProfile = ({ onBack }) => {
     setSaving(true);
 
     try {
-      const response = await fetch(
-        `${API_URL}/${storedUser.id}`,
+      const response = await apiFetch(
+        `${API_PATH}/${storedUser.id}`,
         {
           method: "PUT",
           headers: getAuthHeaders(),
@@ -386,8 +386,8 @@ const MyProfile = ({ onBack }) => {
     setSaving(true);
 
     try {
-      const response = await fetch(
-        `${API_URL}/${storedUser.id}/password`,
+      const response = await apiFetch(
+        `${API_PATH}/${storedUser.id}/password`,
         {
           method: "PUT",
           headers: getAuthHeaders(),
@@ -440,8 +440,8 @@ const MyProfile = ({ onBack }) => {
     setDeleting(true);
 
     try {
-      const response = await fetch(
-        `${API_URL}/${storedUser.id}`,
+      const response = await apiFetch(
+        `${API_PATH}/${storedUser.id}`,
         {
           method: "DELETE",
           headers: getAuthHeaders(),

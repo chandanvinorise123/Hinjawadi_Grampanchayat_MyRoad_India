@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./contactus.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 import HelpFaq from "./helpfaq";
 // import bannerImage from "../assets/cu.png";
 import bannerImageEn from "../assets/cu.png";
@@ -84,7 +84,7 @@ const ContactUs = () => {
     setSubmitError("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/contact-messages`, {
+      const response = await apiFetch("/contact-messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),

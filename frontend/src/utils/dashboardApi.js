@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3200/api";
+import { API_BASE_URL, apiFetch } from "./apiClient";
 
 export const getStoredUser = () => {
   try {
@@ -12,9 +12,9 @@ export const getStoredUser = () => {
 export const getUserId = (user) => user?._id || user?.id || user?.userId || null;
 
 const request = async (path, options = {}) => {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}) },
+  const response = await apiFetch(path, {
     ...options,
+    headers: options.body ? { "Content-Type": "application/json" } : undefined,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) {
@@ -81,9 +81,8 @@ export const markDashboardNotificationRead = (id) =>
 export const uploadDashboardPhoto = async (file) => {
   const formData = new FormData();
   formData.append("image", file);
-  const response = await fetch(`${API_BASE_URL}/photos/upload`, {
+  const response = await apiFetch("/photos/upload", {
     method: "POST",
-    headers: { Accept: "application/json" },
     body: formData,
   });
   const data = await response.json().catch(() => ({}));
@@ -101,9 +100,8 @@ export const uploadProfilePhoto = async (file, userId, role) => {
   formData.append("image", file);
   formData.append("userId", userId);
   formData.append("role", role);
-  const response = await fetch(`${API_BASE_URL}/photos/profile`, {
+  const response = await apiFetch("/photos/profile", {
     method: "POST",
-    headers: { Accept: "application/json" },
     body: formData,
   });
   const data = await response.json().catch(() => ({}));
@@ -143,5 +141,3 @@ export const toMediaUrl = (value) => {
   }
   return `${apiOrigin}${mediaPath.startsWith("/") ? mediaPath : `/${mediaPath}`}`;
 };
-
-export { API_BASE_URL };

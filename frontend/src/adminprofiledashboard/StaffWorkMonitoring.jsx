@@ -4,7 +4,8 @@ import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./StaffWorkMonitoring.css";
-import { API_BASE_URL, fetchDashboard, getStoredUser, getUserId, updateDashboardComplaint } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { fetchDashboard, getStoredUser, getUserId, updateDashboardComplaint } from "../utils/dashboardApi";
 
 const getComplaintHistoryEvents = (complaint, includeLegacyVerifierRemarks = false) => {
   const statusEvents = (Array.isArray(complaint.statusHistory) ? complaint.statusHistory : [])
@@ -774,7 +775,7 @@ const StaffWorkMonitoring = ({
   useEffect(() => {
     Promise.all([
       fetchDashboard("admin", getUserId(getStoredUser())),
-      fetch(`${API_BASE_URL}/users?role=${isVerifierMonitoring ? "verifier" : "staff"}`)
+      apiFetch(`/users?role=${isVerifierMonitoring ? "verifier" : "staff"}`)
         .then(async (response) => {
           const result = await response.json();
           if (!response.ok) {

@@ -192,8 +192,6 @@ const roleCopy = {
 
 // Base URL for your backend API. Update this to match your server
 // (e.g. an Express server connected to MongoDB).
-const API_BASE_URL = "http://localhost:3200/api/auth";
-
 // Read the logged-in user saved by the Login page / this page
 const getStoredUser = () => {
   try {

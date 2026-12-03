@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 import "./complaintprogress.css";
 
 const fetchComplaintByNumber = async (complaintNumber) => {
-  const response = await fetch(
-    `${API_BASE_URL}/complaints/track/${encodeURIComponent(complaintNumber)}`
+  const response = await apiFetch(
+    `/complaints/track/${encodeURIComponent(complaintNumber)}`
   );
   const result = await response.json();
   if (!response.ok || !result.success) {

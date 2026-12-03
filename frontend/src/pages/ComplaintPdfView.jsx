@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 import { generateComplaintPdf } from "../utils/complaintPdf";
 import ComplaintImage from "../verifierprofiledashboard/ComplaintImage";
 import "./ComplaintPdfView.css";
@@ -27,8 +27,8 @@ const ComplaintPdfView = () => {
       setPdfUrl("");
 
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/complaints/track/${encodeURIComponent(complaintNumber)}`
+        const response = await apiFetch(
+          `/complaints/track/${encodeURIComponent(complaintNumber)}`
         );
         const result = await response.json().catch(() => null);
         if (!response.ok || !result?.success || !result.data) {

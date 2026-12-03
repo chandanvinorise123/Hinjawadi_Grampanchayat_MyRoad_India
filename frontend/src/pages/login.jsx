@@ -2,13 +2,10 @@ import React, { useState } from "react";
 import "./login.css";
 import { useNavigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { apiFetch } from "../utils/apiClient";
 import bannerImageEn from "../assets/lg.png";
 import bannerImageHi from "../assets/lg-hi.png";
 import bannerImageMr from "../assets/lg-mr.png";
-
-
-const API_BASE_URL = "http://localhost:3200/api/auth";
-const STATS_API_URL = "http://localhost:3200/api/stats";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -54,7 +51,7 @@ const bannerImage =
     setLoginLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/login`, {
+      const response = await apiFetch("/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -67,8 +64,6 @@ const bannerImage =
 
       const data = await response.json();
 
-      console.log("Login response:", data);
-
       if (response.ok && data.success) {
         if (!data.user) {
           throw new Error(
@@ -80,16 +75,19 @@ const bannerImage =
 
         // Save logged-in user
         localStorage.setItem("user", JSON.stringify(data.user));
+        if (data.token) {
+          localStorage.setItem("token", data.token);
+        } else {
+          localStorage.removeItem("token");
+        }
 
         // Record successful citizen login for statistics
         if (String(data.user.role).toLowerCase() === "citizen") {
-          try {
-            await fetch(`${STATS_API_URL}/login`, {
-              method: "POST",
-            });
-          } catch (err) {
-            console.error("Failed to record citizen login stat:", err);
-          }
+          void apiFetch("/stats/login", { method: "POST", keepalive: true })
+            .then((response) => {
+              if (!response.ok) throw new Error("Unable to record citizen login");
+            })
+            .catch((error) => console.error("Failed to record citizen login stat:", error));
         }
 
         // Notify Navbar and other components

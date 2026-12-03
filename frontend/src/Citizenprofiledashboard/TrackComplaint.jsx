@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import "./TrackComplaint.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 
 const lifecycleStages = [
   "Registered",
@@ -178,8 +178,8 @@ const TrackComplaint = ({
     setLoading(true);
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/complaints/track/${encodeURIComponent(
+      const response = await apiFetch(
+        `/complaints/track/${encodeURIComponent(
           complaintNumber.trim()
         )}`
       );

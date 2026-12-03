@@ -6,7 +6,7 @@ import ReportLeafletMap from "../components/maps/ReportLeafletMap";
 
 import "./report.css";
 import PhotoDetection from "../components/PhotoDetection";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 import { getPhotonFeatureLabel, PHOTON_API_URL } from "../utils/photonGeocoding";
 
 const categories = [
@@ -744,8 +744,8 @@ const ReportIssue = () => {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/complaints`,
+      const response = await apiFetch(
+        "/complaints",
         {
           method: "POST",
           body: complaintData,

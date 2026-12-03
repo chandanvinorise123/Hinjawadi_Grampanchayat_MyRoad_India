@@ -4,7 +4,7 @@ import VisitorsOverview from "../components/visitoroverview/VisitorsOverview";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./home.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 import HomeComplaintsMap from "../components/maps/HomeComplaintsMap";
 const REPORT_ROUTE = "/reportissue";
 
@@ -512,9 +512,10 @@ const Home = () => {
   useEffect(() => {
     const recordVisit = async () => {
       try {
-        await fetch("http://localhost:3200/api/stats/visit", {
+        const response = await apiFetch("/stats/visit", {
           method: "POST",
         });
+        if (!response.ok) throw new Error("Unable to record visit");
       } catch (err) {
         console.error("Failed to record visit", err);
       }
@@ -528,7 +529,7 @@ const Home = () => {
 
     const fetchComplaintStats = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/stats/overview`);
+        const response = await apiFetch("/stats/overview");
         const result = await response.json();
         if (!response.ok || !result.success) {
           throw new Error(result.message || "Unable to load complaint statistics");

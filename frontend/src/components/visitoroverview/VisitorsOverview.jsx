@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import "./VisitorsOverview.css";
-import { API_BASE_URL } from "../../utils/dashboardApi";
+import { apiFetch } from "../../utils/apiClient";
 
 const VisitorsOverview = () => {
   const { t } = useTranslation();
@@ -24,7 +24,7 @@ const VisitorsOverview = () => {
     const fetchStats = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`${API_BASE_URL}/stats/overview`);
+        const response = await apiFetch("/stats/overview");
         const data = await response.json();
         
         if (response.ok && data.success) {

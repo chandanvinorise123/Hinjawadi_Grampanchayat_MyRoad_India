@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./StaffVerifierProfile.css";
-import { API_BASE_URL } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
 import { StaffUserWorkHistory } from "./StaffWorkMonitoring";
 
 const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList = [] }) => {
@@ -42,7 +42,7 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
       const fetchProfile = async () => {
         try {
           setLoading(true);
-          const response = await fetch(`${API_BASE_URL}/users/${currentUserId}`);
+          const response = await apiFetch(`/users/${currentUserId}`);
           const data = await response.json();
           if (response.ok && data.success) {
             const u = data.user;
@@ -77,7 +77,7 @@ const StaffVerifierProfile = ({ userId, role, onBack, onUserUpdated, usersList =
       } else {
         delete updates.staffId;
       }
-      const response = await fetch(`${API_BASE_URL}/users/${currentUserId}`, {
+      const response = await apiFetch(`/users/${currentUserId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),

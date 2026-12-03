@@ -23,7 +23,8 @@ import logo from "../assets/logo.jpeg";
 import ComplaintDetails from "../adminprofiledashboard/ComplaintDetails";
 import VisitorsOverview from "../components/visitoroverview/VisitorsOverview";
 import NotificationMonitoring from "../adminprofiledashboard/Notification";
-import { API_BASE_URL, fetchDashboard, getStoredUser, getUserId, normalizeStaffOptions, updateDashboardComplaint, toMediaUrl } from "../utils/dashboardApi";
+import { apiFetch } from "../utils/apiClient";
+import { fetchDashboard, getStoredUser, getUserId, normalizeStaffOptions, updateDashboardComplaint, toMediaUrl } from "../utils/dashboardApi";
 import { getComplaintTableStatus, getComplaintTableStatusTone } from "../utils/complaintTableStatus";
 import { isApprovedCompletedWork } from "../utils/completedWork";
 import {
@@ -1912,7 +1913,7 @@ const AdminDashboard = () => {
     const fetchUsers = async () => {
       try {
         setUsersLoading(true); setUsersLoadError("");
-        const response = await fetch(`${API_BASE_URL}/users?role=staff,verifier`, { headers: getAuthHeaders() });
+        const response = await apiFetch("/users?role=staff,verifier", { headers: getAuthHeaders() });
         const data = await response.json();
         if (!response.ok || !data.success) throw new Error(data.message || t("admin_dashboard.error_load_users"));
         setUsers(data.users.map(normalizeId));
@@ -1925,7 +1926,7 @@ const AdminDashboard = () => {
     const fetchAdmins = async () => {
       try {
         setAdminsLoading(true);
-        const response = await fetch(`${API_BASE_URL}/users?role=admin`, { headers: getAuthHeaders() });
+        const response = await apiFetch("/users?role=admin", { headers: getAuthHeaders() });
         const data = await response.json();
         if (response.ok && data.success) setAdmins(data.users.map(normalizeId));
       } catch (err) { console.error("Failed to fetch admins:", err); } finally { setAdminsLoading(false); }
@@ -1936,7 +1937,7 @@ const AdminDashboard = () => {
     let active = true;
     const fetchComplaints = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/complaints`, { headers: getAuthHeaders() });
+        const response = await apiFetch("/complaints", { headers: getAuthHeaders() });
         const data = await response.json();
         if (response.ok && data.success) {
           if (!active) return;
@@ -1954,7 +1955,7 @@ const AdminDashboard = () => {
     let active = true;
     const fetchNotifications = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/notifications`, { headers: getAuthHeaders() });
+        const response = await apiFetch("/notifications", { headers: getAuthHeaders() });
         const data = await response.json();
         if (response.ok && data.success && active) {
           const normalized = data.notifications.map(normalizeId);
@@ -2043,7 +2044,7 @@ const AdminDashboard = () => {
     e.preventDefault(); setUserMessage({ type: "", text: "" });
     if (!newUser.name.trim() || !newUser.contact.trim() || !newUser.email.trim() || !newUser.password.trim()) { showMessage("error", t("admin_dashboard.error_all_fields_required")); return; }
     try {
-      const response = await fetch(`${API_BASE_URL}/users`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(newUser) }); const data = await response.json();
+      const response = await apiFetch("/users", { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(newUser) }); const data = await response.json();
       if (response.ok && data.success) {
         setUsers((current) => [normalizeId(data.user), ...current]);
         showMessage("success", t("admin_dashboard.success_user_registered", { name: data.user.name }));
@@ -2055,14 +2056,14 @@ const AdminDashboard = () => {
   const resetUserPassword = async (id) => {
     if (!newPassword.trim()) { showMessage("error", t("admin_dashboard.error_password_empty")); return; }
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${id}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify({ password: newPassword }) }); const data = await response.json();
+      const response = await apiFetch(`/users/${id}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify({ password: newPassword }) }); const data = await response.json();
       if (response.ok && data.success) { setResettingPasswordId(null); setNewPassword(""); showMessage("success", t("admin_dashboard.success_password_reset")); }
       else showMessage("error", data.message || t("admin_dashboard.error_password_reset"));
     } catch (err) { console.error("Failed to reset user password:", err); showMessage("error", t("admin_dashboard.error_server_unreachable")); }
   };
   const deleteUser = async (id) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${id}`, { method: "DELETE", headers: getAuthHeaders() }); const data = await response.json();
+      const response = await apiFetch(`/users/${id}`, { method: "DELETE", headers: getAuthHeaders() }); const data = await response.json();
       if (response.ok && data.success) { setUsers((current) => current.filter((u) => u.id !== id)); setConfirmDeleteUserId(null); showMessage("success", t("admin_dashboard.success_user_removed")); }
       else showMessage("error", data.message || t("admin_dashboard.error_user_remove"));
     } catch (err) { console.error("Failed to delete user:", err); showMessage("error", t("admin_dashboard.error_server_unreachable")); }
@@ -2073,10 +2074,10 @@ const AdminDashboard = () => {
     const isEditing = Boolean(editingAdminId);
     if (!newAdmin.name.trim() || !newAdmin.contact.trim() || !newAdmin.email.trim() || (!isEditing && !newAdmin.password.trim())) { showMessage("error", t("admin_dashboard.error_all_fields_required")); return; }
     try {
-      const url = isEditing ? `${API_BASE_URL}/users/${editingAdminId}` : `${API_BASE_URL}/users`; const method = isEditing ? "PUT" : "POST";
+      const path = isEditing ? `/users/${editingAdminId}` : "/users"; const method = isEditing ? "PUT" : "POST";
       const payload = { ...newAdmin, role: "admin" };
       if (isEditing && !payload.password.trim()) delete payload.password;
-      const response = await fetch(url, { method, headers: getAuthHeaders(), body: JSON.stringify(payload) }); const data = await response.json();
+      const response = await apiFetch(path, { method, headers: getAuthHeaders(), body: JSON.stringify(payload) }); const data = await response.json();
       if (response.ok && data.success) {
         if (isEditing) { setAdmins((current) => current.map((a) => (a.id === editingAdminId ? normalizeId(data.user) : a))); showMessage("success", t("admin_dashboard.success_admin_updated", { name: data.user.name })); }
         else { setAdmins((current) => [normalizeId(data.user), ...current]); showMessage("success", t("admin_dashboard.success_admin_registered", { name: data.user.name })); }
@@ -2089,14 +2090,14 @@ const AdminDashboard = () => {
   const resetAdminPassword = async (id) => {
     if (!newPassword.trim()) { showMessage("error", t("admin_dashboard.error_password_empty")); return; }
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${id}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify({ password: newPassword }) }); const data = await response.json();
+      const response = await apiFetch(`/users/${id}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify({ password: newPassword }) }); const data = await response.json();
       if (response.ok && data.success) { setResettingAdminPasswordId(null); setNewPassword(""); showMessage("success", t("admin_dashboard.success_password_reset")); }
       else showMessage("error", data.message || t("admin_dashboard.error_password_reset"));
     } catch (err) { console.error("Failed to reset admin password:", err); showMessage("error", t("admin_dashboard.error_server_unreachable")); }
   };
   const deleteAdmin = async (id) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${id}`, { method: "DELETE", headers: getAuthHeaders() }); const data = await response.json();
+      const response = await apiFetch(`/users/${id}`, { method: "DELETE", headers: getAuthHeaders() }); const data = await response.json();
       if (response.ok && data.success) { setAdmins((current) => current.filter((a) => a.id !== id)); setConfirmDeleteAdminId(null); showMessage("success", t("admin_dashboard.success_admin_removed")); }
       else showMessage("error", data.message || t("admin_dashboard.error_admin_remove"));
     } catch (err) { console.error("Failed to delete admin:", err); showMessage("error", t("admin_dashboard.error_server_unreachable")); }
@@ -2114,7 +2115,7 @@ const AdminDashboard = () => {
 
   const deleteComplaint = async (id) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/complaints/${id}`, { method: "DELETE", headers: getAuthHeaders() }); const data = await response.json();
+      const response = await apiFetch(`/complaints/${id}`, { method: "DELETE", headers: getAuthHeaders() }); const data = await response.json();
       if (response.ok && data.success) {
         const remaining = complaints.filter((c) => c.id !== id); setComplaints(remaining); setConfirmDeleteComplaintId(null);
         if (String(selectedId) === String(id)) setSelectedId(remaining[0]?.id || null);
