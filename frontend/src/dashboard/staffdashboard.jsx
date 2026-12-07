@@ -89,6 +89,19 @@ const mapStaffComplaint = (complaint) => ({
   },
 });
 
+const matchesStaffMapStatus = (complaint, status) => {
+  if (status === "All") return true;
+  if (status === "Assigned") {
+    return getComplaintMapPinType(complaint) === "assigned" &&
+      !isComplaintAwaitingVerification(complaint) &&
+      !isComplaintReworkRequested(complaint);
+  }
+  if (status === "Under Verification") return isComplaintAwaitingVerification(complaint);
+  if (status === "Rejected") return isComplaintReworkRequested(complaint);
+  if (status === "Resolved") return getComplaintMapPinType(complaint) === "resolved";
+  return false;
+};
+
 const StaffWorkPhotoMapBounds = ({ boundaryGeoJson, position }) => {
   const map = useMap();
   const [latitude, longitude] = position;
@@ -1255,17 +1268,15 @@ const StaffDashboard = () => {
     const element = document.getElementById(id);
     if (element) element.scrollIntoView({ behavior: "smooth" });
   };
+  const handleOverviewCardClick = (status) => {
+    setMapStatusFilter(status);
+    setMapReportedRange("all");
+    scrollTo("map-section");
+  };
 
   const initials = staff.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   const currentStaffId = String(staff._id || getUserId(storedUser) || "").trim().toLowerCase();
-  const assignedComplaints = complaints.filter((complaint) => {
-    const assignedStaffId = String(complaint.assignedStaffId || "").trim().toLowerCase();
-    if (assignedStaffId) return assignedStaffId === currentStaffId;
-    return [staff.name, staff.staffId, currentStaffId].some(
-      (identifier) => identifier && String(complaint.assignedStaff || "").trim().toLowerCase() === String(identifier).trim().toLowerCase()
-    );
-  });
   const completedWorkComplaints = complaints.filter(isApprovedCompletedWork);
   const rejectedComplaints = complaints.filter((complaint) => {
     if (String(complaint.status || "").trim().toLowerCase() !== "rejected") return false;
@@ -1284,15 +1295,6 @@ const StaffDashboard = () => {
       (identifier) => identifier && String(complaint.assignedStaff || "").trim().toLowerCase() === String(identifier).trim().toLowerCase()
     );
   });
-
-  const overviewStats = [
-    { label: t('staff_dashboard.assigned_complaints'), value: complaints.length, icon: "🗂️", tone: "navy" },
-    { label: t('staff_dashboard.active_assignments', 'Active Assignments'), value: assignedComplaints.filter((c) => !["Verified", "Resolved", "Closed"].includes(c.status)).length, icon: "🆕", tone: "navy" },
-    { label: t('staff_dashboard.under_inspection', 'Under Inspection'), value: complaints.filter((c) => ["Assigned", "Under Action"].includes(c.status)).length, icon: "🔍", tone: "amber" },
-    { label: t('staff_dashboard.work_in_progress', 'Work in Progress'), value: complaints.filter((c) => c.status === "In Progress").length, icon: "⚙️", tone: "orange" },
-    { label: t('staff_dashboard.pending_verification', 'Pending Verification'), value: complaints.filter((c) => c.status === "Under Verification").length, icon: "⏳", tone: "amber" },
-    { label: t('staff_dashboard.completed_work', 'Completed Work'), value: complaints.filter((c) => ["Verified", "Resolved", "Closed"].includes(c.status)).length, icon: "✅", tone: "green" },
-  ];
 
   // Every complaint-related tab lives inside one "All Complaints" group
   const complaintTabs = [
@@ -1332,23 +1334,18 @@ const StaffDashboard = () => {
   const staffMapCenter = staffMapComplaints.length
     ? { lat: staffMapComplaints[0].lat, lng: staffMapComplaints[0].lng }
     : { lat: 18.5913, lng: 73.7389 };
-  const mapStatusOptions = ["All", "Assigned", "Under Verification", "Resolved", "Rejected"];
+  const mapStatusOptions = ["Assigned", "Under Verification", "Rejected", "Resolved"];
+  const countForMapStatus = (status) =>
+    staffMapComplaints.filter((complaint) => matchesStaffMapStatus(complaint, status)).length;
+  const overviewStats = [
+    { label: t("admin_dashboard.map_pin_all"), value: staffMapComplaints.length, icon: "📊", tone: "navy", mapStatus: "All" },
+    { label: t("admin_dashboard.map_pin_assigned"), value: countForMapStatus("Assigned"), icon: "📋", tone: "orange", mapStatus: "Assigned" },
+    { label: t("admin_dashboard.map_pin_verification"), value: countForMapStatus("Under Verification"), icon: "⏳", tone: "amber", mapStatus: "Under Verification" },
+    { label: t("admin_dashboard.map_pin_rejected"), value: countForMapStatus("Rejected"), icon: "🔄", tone: "red", mapStatus: "Rejected" },
+    { label: t("admin_dashboard.map_pin_resolved"), value: countForMapStatus("Resolved"), icon: "✅", tone: "green", mapStatus: "Resolved" },
+  ];
   const filteredStaffMapComplaints = useMemo(() => staffMapComplaints
-    .filter((complaint) => {
-      if (mapStatusFilter === "All") return true;
-      if (mapStatusFilter === "Under Verification") return isComplaintAwaitingVerification(complaint);
-      if (mapStatusFilter === "Assigned") {
-        return getComplaintMapPinType(complaint) === "assigned" &&
-          !isComplaintAwaitingVerification(complaint) &&
-          !isComplaintReworkRequested(complaint);
-      }
-      if (mapStatusFilter === "New") {
-        return getComplaintMapPinType(complaint) === "open";
-      }
-      if (mapStatusFilter === "Resolved") return getComplaintMapPinType(complaint) === "resolved";
-      if (mapStatusFilter === "Rejected") return isComplaintReworkRequested(complaint);
-      return false;
-    })
+    .filter((complaint) => matchesStaffMapStatus(complaint, mapStatusFilter))
     .filter((complaint) => isWithinReportedRange(complaint, mapReportedRange))
     .map((complaint) => ({
       ...complaint,
@@ -1683,6 +1680,52 @@ const StaffDashboard = () => {
   if (showNotifications) return renderWithSidebar(<Notifications notifications={notifications} initialSelectedNotification={notificationToOpen} onInitialSelectionHandled={() => setNotificationToOpen(null)} onBack={returnToDashboard} onMarkAsRead={handleMarkAsRead} onMarkAllRead={handleMarkAllRead} />);
   if (showLocationMap) return renderWithSidebar(<LocationMap complaints={complaints} ward={staff.ward} onBack={returnToDashboard} />);
 
+  const mapDashboard = (
+    <div className="sd-panel sd-map-panel" id="map-section" style={{ marginTop: "24px" }}>
+      <div className="sd-panel-head sd-map-panel-head">
+        <h3>{t('staff_dashboard.assigned_locations', { ward: staff.ward })}</h3>
+        <span className="sd-map-head-hint">💡 {t("admin_dashboard.map_click_pin_legend")}</span>
+        <span className="sd-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredStaffMapComplaints.length })}</span>
+      </div>
+      {boundaryError && (
+        <div className="sd-map-error" role="alert">
+          {t("admin_dashboard.map_boundary_load_error")}
+        </div>
+      )}
+      <div className="sd-map-container">
+        <AdminComplaintsMap
+          complaints={filteredStaffMapComplaints}
+          center={staffMapCenter}
+          boundaryGeoJson={boundaryGeoJson}
+          mapClassName="sd-complaints-map"
+          detailedHomePopups
+          mapClientId={mapClientId}
+          showEmptyFilterMessage={false}
+          translate={t}
+          reportedRange={mapReportedRange}
+          onReportedRangeChange={setMapReportedRange}
+          mapStatusFilter={mapStatusFilter}
+          onMapStatusFilterChange={setMapStatusFilter}
+          statusOptions={mapStatusOptions}
+          onResetFilters={() => {
+            setMapStatusFilter("All");
+            setMapReportedRange("all");
+          }}
+          renderPopupActions={(complaint) => (
+            <StaffMapWorkUpload
+              key={`${complaint.id}-staff-work-upload`}
+              complaint={complaint}
+              onSubmitWork={handleSubmitMapWorkForVerification}
+              translate={t}
+              staffName={staff.name}
+              boundaryGeoJson={boundaryGeoJson}
+            />
+          )}
+        />
+      </div>
+    </div>
+  );
+
   /* ============================================
    ✅ MAIN DASHBOARD RENDER
    ============================================ */
@@ -1713,14 +1756,23 @@ const StaffDashboard = () => {
           </div>
 
           <div className="sd-stats-row">
-            {overviewStats.map((stat, i) => (
-              <div className={`sd-stat-card tone-${stat.tone}`} key={i}>
-                <div className="sd-stat-ic">{stat.icon}</div>
+            {overviewStats.map((stat) => (
+              <button
+                className={`sd-stat-card sd-stat-card-button tone-${stat.tone}`}
+                type="button"
+                key={stat.mapStatus}
+                aria-pressed={mapStatusFilter === stat.mapStatus}
+                onClick={() => handleOverviewCardClick(stat.mapStatus)}
+              >
+                <div className="sd-stat-heading">
+                  <div className="sd-stat-ic">{stat.icon}</div>
+                  <div className="sd-stat-label">{stat.label}</div>
+                </div>
                 <div className="sd-stat-num">{stat.value}</div>
-                <div className="sd-stat-label">{stat.label}</div>
-              </div>
+              </button>
             ))}
           </div>
+          {mapDashboard}
 
           <div className="sd-panel sd-assigned-table-panel" id="assigned-work" style={{ marginBottom: "16px" }}>
             <div className="sd-panel-head">
@@ -1802,50 +1854,6 @@ const StaffDashboard = () => {
                 </button>
               </div>
             )}
-          </div>
-
-          <div className="sd-panel sd-map-panel" id="map-section" style={{ marginTop: "24px" }}>
-              <div className="sd-panel-head sd-map-panel-head">
-                <h3>{t('staff_dashboard.assigned_locations', { ward: staff.ward })}</h3>
-                <span className="sd-map-head-hint">💡 {t("admin_dashboard.map_click_pin_legend")}</span>
-                <span className="sd-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredStaffMapComplaints.length })}</span>
-              </div>
-              {boundaryError && (
-                <div className="sd-map-error" role="alert">
-                  {t("admin_dashboard.map_boundary_load_error")}
-                </div>
-              )}
-              <div className="sd-map-container">
-                <AdminComplaintsMap
-                  complaints={filteredStaffMapComplaints}
-                  center={staffMapCenter}
-                  boundaryGeoJson={boundaryGeoJson}
-                  mapClassName="sd-complaints-map"
-                  detailedHomePopups
-                  mapClientId={mapClientId}
-                  showEmptyFilterMessage={false}
-                  translate={t}
-                  reportedRange={mapReportedRange}
-                  onReportedRangeChange={setMapReportedRange}
-                  mapStatusFilter={mapStatusFilter}
-                  onMapStatusFilterChange={setMapStatusFilter}
-                  statusOptions={mapStatusOptions}
-                  onResetFilters={() => {
-                    setMapStatusFilter("All");
-                    setMapReportedRange("all");
-                  }}
-                  renderPopupActions={(complaint) => (
-                    <StaffMapWorkUpload
-                      key={`${complaint.id}-staff-work-upload`}
-                      complaint={complaint}
-                      onSubmitWork={handleSubmitMapWorkForVerification}
-                      translate={t}
-                      staffName={staff.name}
-                      boundaryGeoJson={boundaryGeoJson}
-                    />
-                  )}
-                />
-              </div>
           </div>
 
         </div>

@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import HomeLeafletComplaintsMap from "./HomeLeafletComplaintsMap";
 import { isWithinReportedRange } from "./homeComplaintMapFilters";
+import { getHomeComplaintMapIndicatorType } from "./homeComplaintMapPinType";
 import getHomeMapClientId from "../../utils/homeMapClientId";
 
 const DEFAULT_CENTER = { lat: 18.5913, lng: 73.7389 };
+const DEFAULT_MAP_FILTERS = {
+  reportedRange: "all",
+  statusFilter: "all",
+  categoryFilter: "all",
+  priorityFilter: "all",
+};
 
 const normalizeCoordinates = (complaint) => {
   const latitudeValue = complaint.lat ??
@@ -47,15 +54,28 @@ const DashboardComplaintsMap = ({
   onVisibleComplaintsChange,
   largePopup = false,
   renderPopupActions,
-  highlightVerificationRequests = false,
-  highlightReworkRequests = false,
+  highlightVerificationRequests = true,
+  highlightReworkRequests = true,
+  pinTypeFilter,
+  onPinTypeFilterChange,
+  resetFiltersKey,
+  publicPinIndicatorsOnly = false,
+  pinTypeStatusFilter = false,
 }) => {
   const [boundaryGeoJson, setBoundaryGeoJson] = useState(null);
   const [boundaryError, setBoundaryError] = useState(false);
-  const [reportedRange, setReportedRange] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [mapFilters, setMapFilters] = useState(() => ({
+    ...DEFAULT_MAP_FILTERS,
+    resetKey: resetFiltersKey,
+  }));
+  const [internalPinTypeFilter, setInternalPinTypeFilter] = useState("all");
+  const activeMapFilters = resetFiltersKey !== undefined &&
+    mapFilters.resetKey !== resetFiltersKey
+    ? DEFAULT_MAP_FILTERS
+    : mapFilters;
+  const activePinTypeFilter = pinTypeFilter ?? internalPinTypeFilter;
+  const updatePinTypeFilter =
+    onPinTypeFilterChange ?? setInternalPinTypeFilter;
   const [dashboardMapClientId] = useState(() =>
     mapScopedOverlay ? getHomeMapClientId() : null
   );
@@ -76,19 +96,32 @@ const DashboardComplaintsMap = ({
     () => [...new Set(locatedComplaints.map((complaint) => complaint.priority).filter(Boolean))].sort(),
     [locatedComplaints]
   );
-  const statusOptions = [
-    { value: "all", label: translate("home.mapAllStatuses") },
-    ...statuses.map((status) => ({ value: status, label: status })),
-  ];
+  const statusOptions = pinTypeStatusFilter
+    ? [
+        { value: "all", label: translate("home.mapAllStatuses") },
+        { value: "open", label: translate("admin_dashboard.map_pin_new") },
+        { value: "assigned", label: translate("admin_dashboard.map_pin_assigned") },
+        { value: "resolved", label: translate("admin_dashboard.map_pin_resolved") },
+      ]
+    : [
+        { value: "all", label: translate("home.mapAllStatuses") },
+        ...statuses.map((status) => ({ value: status, label: status })),
+      ];
 
   const visibleComplaints = useMemo(
     () => locatedComplaints.filter((complaint) =>
-      isWithinReportedRange(complaint, reportedRange) &&
-      (statusFilter === "all" || complaint.status === statusFilter) &&
-      (categoryFilter === "all" || complaint.category === categoryFilter) &&
-      (priorityFilter === "all" || complaint.priority === priorityFilter)
+      isWithinReportedRange(complaint, activeMapFilters.reportedRange) &&
+      (activePinTypeFilter === "all" ||
+        getHomeComplaintMapIndicatorType(complaint) === activePinTypeFilter) &&
+      (pinTypeStatusFilter ||
+        activeMapFilters.statusFilter === "all" ||
+        complaint.status === activeMapFilters.statusFilter) &&
+      (activeMapFilters.categoryFilter === "all" ||
+        complaint.category === activeMapFilters.categoryFilter) &&
+      (activeMapFilters.priorityFilter === "all" ||
+        complaint.priority === activeMapFilters.priorityFilter)
     ),
-    [categoryFilter, locatedComplaints, priorityFilter, reportedRange, statusFilter]
+    [activeMapFilters, activePinTypeFilter, locatedComplaints, pinTypeStatusFilter]
   );
 
   useEffect(() => {
@@ -131,10 +164,20 @@ const DashboardComplaintsMap = ({
   }, []);
 
   const resetFilters = () => {
-    setReportedRange("all");
-    setStatusFilter("all");
-    setCategoryFilter("all");
-    setPriorityFilter("all");
+    setMapFilters({
+      ...DEFAULT_MAP_FILTERS,
+      resetKey: resetFiltersKey,
+    });
+    updatePinTypeFilter("all");
+  };
+  const updateMapFilter = (filter, value) => {
+    setMapFilters((current) => {
+      const base = resetFiltersKey !== undefined &&
+        current.resetKey !== resetFiltersKey
+        ? { ...DEFAULT_MAP_FILTERS, resetKey: resetFiltersKey }
+        : current;
+      return { ...base, [filter]: value };
+    });
   };
   const mapCenter = center ||
     (locatedComplaints[0]
@@ -169,18 +212,28 @@ const DashboardComplaintsMap = ({
         persistSelectedComplaint={false}
         fullscreenFitBoundaryOnly
         showZoomControl={false}
-        reportedRange={reportedRange}
-        onReportedRangeChange={setReportedRange}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
+        reportedRange={activeMapFilters.reportedRange}
+        onReportedRangeChange={(value) => updateMapFilter("reportedRange", value)}
+        statusFilter={pinTypeStatusFilter
+          ? activePinTypeFilter
+          : activeMapFilters.statusFilter}
+        onStatusFilterChange={pinTypeStatusFilter
+          ? updatePinTypeFilter
+          : (value) => updateMapFilter("statusFilter", value)}
+        pinTypeFilter={activePinTypeFilter}
+        onPinTypeFilterChange={updatePinTypeFilter}
         statusOptions={statusOptions}
-        categoryFilter={categoryFilter}
-        onCategoryFilterChange={setCategoryFilter}
+        categoryFilter={activeMapFilters.categoryFilter}
+        onCategoryFilterChange={(value) => updateMapFilter("categoryFilter", value)}
         categories={categories}
-        priorityFilter={priorityFilter}
-        onPriorityFilterChange={setPriorityFilter}
+        priorityFilter={activeMapFilters.priorityFilter}
+        onPriorityFilterChange={(value) => updateMapFilter("priorityFilter", value)}
         priorityOptions={priorities}
         onResetFilters={resetFilters}
+        showPinIndicators
+        publicPinIndicatorsOnly={publicPinIndicatorsOnly}
+        showMiniMapZoomControl
+        scrollPageOverMap
       />
     </>
   );

@@ -12,6 +12,7 @@ import Notifications from "../Citizenprofiledashboard/Notifications";
 import RecentActivity from "../Citizenprofiledashboard/RecentActivity";
 import UpdatedComplaints from "../adminprofiledashboard/UpdatedComplaints";
 import DashboardComplaintsMap from "../components/maps/DashboardComplaintsMap";
+import { getHomeComplaintMapIndicatorType } from "../components/maps/homeComplaintMapPinType";
 import { apiFetch } from "../utils/apiClient";
 
 const API_PATH = "/complaints";
@@ -264,6 +265,8 @@ const CitizenDashboard = () => {
   });
 
   const [complaints, setComplaints] = useState([]);
+  const [mapPinTypeFilter, setMapPinTypeFilter] = useState("all");
+  const [mapFilterResetKey, setMapFilterResetKey] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [editingComplaint, setEditingComplaint] = useState(null);
@@ -897,13 +900,21 @@ const CitizenDashboard = () => {
         complaint.lng ??
         complaint.coordinates?.longitude ??
         complaint.coordinates?.lng;
+      const numericLatitude = Number(latitude);
+      const numericLongitude = Number(longitude);
       return visibleStatuses.has(status) &&
         latitude !== null &&
         latitude !== undefined &&
         latitude !== "" &&
+        Number.isFinite(numericLatitude) &&
+        numericLatitude >= -90 &&
+        numericLatitude <= 90 &&
         longitude !== null &&
         longitude !== undefined &&
-        longitude !== "";
+        longitude !== "" &&
+        Number.isFinite(numericLongitude) &&
+        numericLongitude >= -180 &&
+        numericLongitude <= 180;
     });
   }, [complaints]);
 
@@ -918,38 +929,47 @@ const CitizenDashboard = () => {
     ? getStageFromStatus(trackedComplaint.status)
     : 0;
 
+  const countForMapPinType = (pinType) =>
+    dashboardMapComplaints.filter(
+      (complaint) => getHomeComplaintMapIndicatorType(complaint) === pinType
+    ).length;
+
   const overviewStats = [
     {
       label: t("citizenDashboard.totalComplaints"),
       value: complaints.length,
       icon: "📋",
       tone: "navy",
+      pinType: "all",
     },
     {
-      label: t("citizenDashboard.pending"),
-      value: complaints.filter((c) => c.stage <= 1).length,
-      icon: "⏳",
+      label: t("admin_dashboard.map_pin_new"),
+      value: countForMapPinType("open"),
+      icon: "🆕",
       tone: "amber",
+      pinType: "open",
     },
     {
-      label: t("citizenDashboard.underProcess"),
-      value: complaints.filter((c) => c.stage > 1 && c.stage < 5).length,
-      icon: "🧰",
+      label: t("admin_dashboard.map_pin_assigned"),
+      value: countForMapPinType("assigned"),
+      icon: "📋",
       tone: "orange",
+      pinType: "assigned",
     },
     {
-      label: t("citizenDashboard.resolved"),
-      value: complaints.filter((c) => c.stage === 5).length,
+      label: t("admin_dashboard.map_pin_resolved"),
+      value: countForMapPinType("resolved"),
       icon: "✅",
       tone: "green",
-    },
-    {
-      label: t("citizenDashboard.closed"),
-      value: complaints.filter((c) => c.stage === 6).length,
-      icon: "📁",
-      tone: "navy",
+      pinType: "resolved",
     },
   ];
+
+  const handleOverviewCardClick = (pinType) => {
+    setMapPinTypeFilter(pinType);
+    setMapFilterResetKey((current) => current + 1);
+    scrollTo("map-section");
+  };
 
   // Sidebar: every complaint-related tab lives inside one "All Complaints" group
   const complaintTabs = [
@@ -1047,6 +1067,33 @@ const CitizenDashboard = () => {
     activeKey = "recentActivity";
     activeView = <RecentActivity onBack={() => setShowRecentActivity(false)} />;
   }
+
+  const mapDashboard = (
+    <div className="cdp-panel cdp-citizen-map-panel" id="map-section">
+      <div className="cdp-panel-head">
+        <h3>{t("citizenDashboard.complaintStatusMap")}</h3>
+      </div>
+
+      {dashboardMapComplaints.length ? (
+        <div className="cdp-citizen-map">
+          <DashboardComplaintsMap
+            complaints={dashboardMapComplaints}
+            translate={t}
+            mapScopedOverlay
+            pinTypeFilter={mapPinTypeFilter}
+            onPinTypeFilterChange={setMapPinTypeFilter}
+            resetFiltersKey={mapFilterResetKey}
+            publicPinIndicatorsOnly
+            pinTypeStatusFilter
+          />
+        </div>
+      ) : (
+        <div className="cdp-citizen-map-empty">
+          {t("citizenDashboard.noMapComplaints")}
+        </div>
+      )}
+    </div>
+  );
 
   // ---------------- MAIN DASHBOARD ----------------
 
@@ -1304,17 +1351,23 @@ const CitizenDashboard = () => {
 
           {/* DASHBOARD STAT CARDS */}
           <div className="cdp-stats-row">
-            {overviewStats.map((stat, i) => (
-              <div
-                className={`cdp-stat-card tone-${stat.tone}`}
-                key={i}
+            {overviewStats.map((stat) => (
+              <button
+                className={`cdp-stat-card cdp-stat-card-button tone-${stat.tone}`}
+                type="button"
+                key={stat.pinType}
+                aria-pressed={mapPinTypeFilter === stat.pinType}
+                onClick={() => handleOverviewCardClick(stat.pinType)}
               >
-                <div className="cdp-stat-ic">{stat.icon}</div>
+                <div className="cdp-stat-heading">
+                  <div className="cdp-stat-ic">{stat.icon}</div>
+                  <div className="cdp-stat-label">{stat.label}</div>
+                </div>
                 <div className="cdp-stat-num">{stat.value}</div>
-                <div className="cdp-stat-label">{stat.label}</div>
-              </div>
+              </button>
             ))}
           </div>
+          {mapDashboard}
 
           {/* API ERROR */}
           {complaintsError && (
@@ -1907,26 +1960,6 @@ const CitizenDashboard = () => {
             </div>
           )}
 
-          {/* COMPLAINT STATUS MAP */}
-          <div className="cdp-panel cdp-citizen-map-panel" id="map-section">
-            <div className="cdp-panel-head">
-              <h3>{t("citizenDashboard.complaintStatusMap")}</h3>
-            </div>
-
-            {dashboardMapComplaints.length ? (
-              <div className="cdp-citizen-map">
-                <DashboardComplaintsMap
-                  complaints={dashboardMapComplaints}
-                  translate={t}
-                  mapScopedOverlay
-                />
-              </div>
-            ) : (
-              <div className="cdp-citizen-map-empty">
-                {t("citizenDashboard.noMapComplaints")}
-              </div>
-            )}
-          </div>
         </div>
       </div>
       )}

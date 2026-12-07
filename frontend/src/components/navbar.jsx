@@ -124,7 +124,7 @@ const Navbar = () => {
 
   // Map user role to dashboard
   const roleDashboardPath = (role) => {
-    switch (String(role || "").toLowerCase()) {
+    switch (String(role || "").trim().toLowerCase()) {
       case "admin":
         return "/admindashboard";
       case "staff":
@@ -159,7 +159,7 @@ const Navbar = () => {
 
   // Translate role names
   const getTranslatedRole = (role) => {
-    const normalizedRole = String(role || "").toLowerCase();
+    const normalizedRole = String(role || "").trim().toLowerCase();
 
     const roleKeys = {
       admin: "navbar.roles.admin",
@@ -176,6 +176,15 @@ const Navbar = () => {
           : "",
       })
       : String(role || "");
+  };
+
+  const getDashboardLabel = () => {
+    if (!user?.role) return t("navbar.dashboard", { defaultValue: "Dashboard" });
+    const translatedRole = getTranslatedRole(user.role);
+    return t("navbar.roleDashboard", {
+      role: translatedRole,
+      defaultValue: `${translatedRole} Dashboard`,
+    });
   };
 
   // Close mobile menu after selecting a page
@@ -241,11 +250,11 @@ const Navbar = () => {
 
       {user && (
         <NavLink
-          to="/dashboard"
+          to={user.role ? roleDashboardPath(user.role) : "/dashboard"}
           onClick={closeMobileMenu}
           className={({ isActive }) => isActive ? "active" : ""}
         >
-          {t("navbar.dashboard", { defaultValue: "Dashboard" })}
+          {getDashboardLabel()}
         </NavLink>
       )}
 
@@ -406,14 +415,7 @@ const Navbar = () => {
                 type="button"
                 onClick={() => goTo(roleDashboardPath(user?.role))}
               >
-                {user?.role
-                  ? t("navbar.roleDashboard", {
-                    role: getTranslatedRole(user.role),
-                    defaultValue: `${getTranslatedRole(user.role)} Dashboard`,
-                  })
-                  : t("navbar.dashboard", {
-                    defaultValue: "Dashboard",
-                  })}
+                {getDashboardLabel()}
               </button>
 
               {/* Edit Profile */}

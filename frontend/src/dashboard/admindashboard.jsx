@@ -1974,25 +1974,28 @@ const AdminDashboard = () => {
   */
 
   const [trendRange, setTrendRange] = useState(7);
+  const [trendSeries, setTrendSeries] = useState("total");
+  const filteredMapComplaints = useMemo(() => complaints.filter((complaint) => {
+    if (!hasValidMapCoordinates(complaint)) return false;
+    return matchesMapStatusFilter(complaint, mapStatusFilter) &&
+      isWithinReportedRange(complaint, mapReportedRange);
+  }), [complaints, mapStatusFilter, mapReportedRange]);
+
   const dashboardCharts = useMemo(() => {
-    const categoryCounts = new Map(); const statusCounts = new Map(); const knownLocations = new Set();
-    const pendingLabel = t("admin_dashboard.location_pending");
+    const categoryCounts = new Map(); const statusCounts = new Map();
     const keyOf = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
     const trendDays = Array.from({ length: trendRange }, (_, index) => { const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - (trendRange - index - 1)); return date; });
     const trendCounts = new Map(trendDays.map((date) => [keyOf(date), { total: 0, resolved: 0 }]));
     const priorityCounts = new Map(priorityOptions.map((priority) => [priority, 0]));
-    let resolvedCount = 0; let activeCount = 0;
-    complaints.forEach((complaint) => {
+    filteredMapComplaints.forEach((complaint) => {
       const category = String(complaint.category || t("admin_dashboard.unknown"));
       const status = String(complaint.status || t("admin_dashboard.unknown"));
       const priority = String(complaint.priority || "Normal");
-      const normalizedStatus = status.toLowerCase(); const isResolved = normalizedStatus === "resolved";
       categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1); statusCounts.set(status, (statusCounts.get(status) || 0) + 1);
       if (priorityCounts.has(priority)) priorityCounts.set(priority, priorityCounts.get(priority) + 1);
-      const loc = getLocationText(complaint.location, pendingLabel);
-      if (loc !== pendingLabel) knownLocations.add(loc);
-      if (isResolved) resolvedCount += 1;
-      if (!["resolved", "closed", "rejected"].includes(normalizedStatus)) activeCount += 1;
+    });
+    complaints.forEach((complaint) => {
+      const isResolved = String(complaint.status || "").toLowerCase() === "resolved";
       const date = getComplaintDate(complaint); if (!date) return;
       const point = trendCounts.get(keyOf(date)); if (!point) return;
       point.total += 1; if (isResolved) point.resolved += 1;
@@ -2001,7 +2004,6 @@ const AdminDashboard = () => {
     const formatDate = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     const statusColors = { New: "#4b8df8", Pending: "#f5a623", "Under Verification": "#9b6bdb", "Under Action": "#17a2b8", Resolved: "#27ae70", Closed: "#6b7c93", Rejected: "#e35d6a" };
     return {
-      resolvedCount, activeCount, locationCount: knownLocations.size,
       category: { labels: categoryEntries.map(([label]) => label), datasets: [{ data: categoryEntries.map(([, count]) => count), backgroundColor: categoryEntries.map(([label]) => colorForCategory(label)), borderColor: "#ffffff", borderWidth: 3 }] },
       status: { labels: statuses.map(([label]) => label), datasets: [{ data: statuses.map(([, count]) => count), backgroundColor: statuses.map(([label]) => statusColors[label] || "#8ca0b8"), borderColor: "#ffffff", borderWidth: 3 }] },
       priority: { labels: priorities.map(([label]) => label), datasets: [{ label: t("admin_dashboard.col_complaints"), data: priorities.map(([, count]) => count), backgroundColor: ["#e95b62", "#f5a623", "#4b8df8"], borderRadius: 7, maxBarThickness: 48 }] },
@@ -2010,18 +2012,32 @@ const AdminDashboard = () => {
         { label: t("admin_dashboard.trend_resolved"), data: trendDays.map((date) => trendCounts.get(keyOf(date)).resolved), borderColor: "#27ae70", backgroundColor: "rgba(39, 174, 112, 0.08)", fill: false, tension: 0.35, pointRadius: 3, pointHoverRadius: 5 },
       ] },
     };
-  }, [complaints, trendRange, t]);
+  }, [complaints, filteredMapComplaints, trendRange, t]);
 
-  const dashboardSummary = [
-    { label: t("admin_dashboard.total_complaints"), value: complaints.length, icon: "▣", tone: "blue" },
-    { label: t("admin_dashboard.resolved"), value: dashboardCharts.resolvedCount, icon: "✓", tone: "green" },
-    { label: t("admin_dashboard.active_complaints"), value: dashboardCharts.activeCount, icon: "◷", tone: "orange" },
-    { label: t("admin_dashboard.staff_admins"), value: users.length + admins.length, icon: "♟", tone: "purple" },
-    { label: t("admin_dashboard.reported_locations"), value: dashboardCharts.locationCount, icon: "⌖", tone: "cyan" },
-  ];
+  const mapPinCounts = useMemo(() => {
+    const mappableComplaints = complaints.filter(hasValidMapCoordinates);
+    return {
+      assigned: mappableComplaints.filter((complaint) => matchesMapStatusFilter(complaint, "Assigned")).length,
+      resolved: mappableComplaints.filter((complaint) => matchesMapStatusFilter(complaint, "Resolved")).length,
+    };
+  }, [complaints]);
 
   const newComplaintCount = complaints.filter((complaint) => String(complaint.status || "").toLowerCase() === "new").length;
   const assignedComplaintCount = complaints.filter((complaint) => [complaint.assignedStaff, complaint.assignedStaffId].some((assignment) => String(assignment || "").trim())).length;
+
+  const dashboardSummary = [
+    { label: t("admin_dashboard.total_complaints"), value: complaints.length, icon: "▣", tone: "blue", mapStatusFilter: "All" },
+    { label: t("admin_dashboard.resolved"), value: mapPinCounts.resolved, icon: "✓", tone: "green", mapStatusFilter: "Resolved" },
+    { label: t("admin_dashboard.assigned_complaints"), value: mapPinCounts.assigned, icon: "◷", tone: "orange", mapStatusFilter: "Assigned" },
+    { label: t("admin_dashboard.new_complaints"), value: newComplaintCount, icon: "⌖", tone: "cyan", mapStatusFilter: "New" },
+    { label: t("admin_dashboard.staff_admins"), value: users.length + admins.length, icon: "♟", tone: "purple" },
+  ];
+
+  const handleOverviewMapCardClick = (status) => {
+    setMapStatusFilter(status);
+    setMapReportedRange("all");
+  };
+
   const verificationComplaintCount = complaints.filter((complaint) => {
     const status = String(complaint.status || "")
       .trim()
@@ -2170,12 +2186,6 @@ const AdminDashboard = () => {
     }
   };
 
-  const filteredMapComplaints = useMemo(() => complaints.filter((c) => {
-    if (!hasValidMapCoordinates(c)) return false;
-    const matchesStatus = matchesMapStatusFilter(c, mapStatusFilter);
-    const matchesReportedRange = isWithinReportedRange(c, mapReportedRange);
-    return matchesStatus && matchesReportedRange;
-  }), [complaints, mapStatusFilter, mapReportedRange]);
   const missingCoordinateCount = complaints.filter((complaint) => !hasValidMapCoordinates(complaint)).length;
 
   const resetMapFilters = () => { setMapStatusFilter("All"); setMapReportedRange("all"); };
@@ -2289,10 +2299,113 @@ const AdminDashboard = () => {
   if (showStaffVerifierProfile) return renderWithSidebar(<StaffVerifierProfile userId={selectedUserProfile?.id} role={selectedUserProfile?.role || "staff"} usersList={users} onUserUpdated={handleManagedUserUpdated} onBack={() => { setSelectedUserProfile(null); returnToDashboard(); }} />);
   if (showNotificationMonitoring) return renderWithSidebar(<NotificationMonitoring onBack={() => { setInitialNotification(null); returnToDashboard(); }} onOpenComplaint={handleOpenNotificationComplaint} initialNotification={initialNotification} />);
 
-  const lineOptions = { ...chartBaseOptions, plugins: { ...chartBaseOptions.plugins, legend: { position: "top", align: "end", labels: chartBaseOptions.plugins.legend.labels } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#edf2f8" }, border: { display: false } } } };
+  const lineOptions = { ...chartBaseOptions, plugins: { ...chartBaseOptions.plugins, legend: { display: false } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#edf2f8" }, border: { display: false } } } };
   const pieOptions = { ...chartBaseOptions, plugins: { ...chartBaseOptions.plugins, legend: { position: "bottom", labels: chartBaseOptions.plugins.legend.labels } } };
   const doughnutOptions = { ...pieOptions, cutout: "68%" };
   const barOptions = { ...chartBaseOptions, plugins: { ...chartBaseOptions.plugins, legend: { display: false } }, scales: { x: { grid: { display: false }, border: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#edf2f8" }, border: { display: false } } } };
+  const selectedTrendDataset = dashboardCharts.trend.datasets[trendSeries === "resolved" ? 1 : 0];
+  const dashboardChartsSection = (
+    <section className="ad-dashboard-charts" aria-label={t("admin_dashboard.complaint_charts")}>
+      <article className="ad-dashboard-chart ad-dashboard-chart-trend">
+        <div className="ad-dashboard-chart-head">
+          <div>
+            <h3>{t("admin_dashboard.complaint_trend")}</h3>
+            <p>{t("admin_dashboard.new_resolved_over_time")}</p>
+            <div className="ad-trend-series" role="radiogroup" aria-label={t("admin_dashboard.trend_series")}>
+              <label className="ad-trend-radio ad-trend-radio-total">
+                <input type="radio" name="admin-trend-series" value="total" checked={trendSeries === "total"} onChange={() => setTrendSeries("total")} />
+                <span>{t("admin_dashboard.trend_total")}</span>
+              </label>
+              <label className="ad-trend-radio ad-trend-radio-resolved">
+                <input type="radio" name="admin-trend-series" value="resolved" checked={trendSeries === "resolved"} onChange={() => setTrendSeries("resolved")} />
+                <span>{t("admin_dashboard.trend_resolved")}</span>
+              </label>
+            </div>
+          </div>
+          <label className="ad-chart-range">
+            <span className="ad-visually-hidden">{t("admin_dashboard.trend_date_range")}</span>
+            <select value={trendRange} onChange={(event) => setTrendRange(Number(event.target.value))}>
+              <option value={7}>{t("admin_dashboard.last_7_days")}</option>
+              <option value={30}>{t("admin_dashboard.last_30_days")}</option>
+              <option value={90}>{t("admin_dashboard.last_90_days")}</option>
+            </select>
+          </label>
+        </div>
+        <div className="ad-chart-canvas ad-chart-canvas-trend">
+          {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : complaints.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_data")}</div> : <Line data={{ ...dashboardCharts.trend, datasets: [selectedTrendDataset] }} options={lineOptions} />}
+        </div>
+      </article>
+      <article className="ad-dashboard-chart">
+        <div className="ad-dashboard-chart-head"><div><h3>{t("admin_dashboard.complaints_by_category")}</h3><p>{t("admin_dashboard.share_of_reported")}</p></div></div>
+        <div className="ad-chart-canvas ad-chart-canvas-circle">
+          {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : dashboardCharts.category.labels.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_category_data")}</div> : <Pie data={dashboardCharts.category} options={pieOptions} />}
+        </div>
+      </article>
+      <article className="ad-dashboard-chart">
+        <div className="ad-dashboard-chart-head"><div><h3>{t("admin_dashboard.status_distribution")}</h3><p>{t("admin_dashboard.current_pipeline")}</p></div></div>
+        <div className="ad-chart-canvas ad-chart-canvas-circle">
+          {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : dashboardCharts.status.labels.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_status_data")}</div> : <Doughnut data={dashboardCharts.status} options={doughnutOptions} />}
+        </div>
+      </article>
+      <article className="ad-dashboard-chart">
+        <div className="ad-dashboard-chart-head"><div><h3>{t("admin_dashboard.complaints_by_priority")}</h3><p>{t("admin_dashboard.distribution_across_levels")}</p></div></div>
+        <div className="ad-chart-canvas ad-chart-canvas-column">
+          {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : filteredMapComplaints.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_priority_data")}</div> : <Bar data={dashboardCharts.priority} options={barOptions} />}
+        </div>
+      </article>
+    </section>
+  );
+  const mapDashboard = (
+    <div className="ad-panel ad-form-panel" id="map-dashboard">
+      <div className="ad-panel-head ad-map-panel-head">
+        <h3>🗺️ {t("admin_dashboard.map_dashboard_complaint_locations")}</h3>
+        <div className="ad-map-pin-instruction">
+          💡 {t("admin_dashboard.map_click_pin_legend")}
+        </div>
+        <span className="ad-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredMapComplaints.length })}</span>
+      </div>
+
+      {boundaryError && (
+        <div className="ad-assignment-error" role="alert">
+          {t("admin_dashboard.map_boundary_load_error")}
+        </div>
+      )}
+      <AdminComplaintsMap
+        complaints={filteredMapComplaints}
+        center={defaultCenter}
+        boundaryGeoJson={boundaryGeoJson}
+        showEmptyFilterMessage={false}
+        detailedHomePopups
+        translate={t}
+        staffOptions={adminStaffOptions}
+        staffLoadError={usersLoadError}
+        onAssignStaff={(complaint, staffId) =>
+          handleInlineAssignment(complaint, "staff", staffId)
+        }
+        assignmentSavingKey={assignmentSavingKey}
+        staffLoading={usersLoading}
+        onGeneratePdf={handleGenerateComplaintPdf}
+        onShareMarathiPdf={handleShareMarathiComplaintPdf}
+        pdfGeneratingId={pdfGeneratingId}
+        onVerifyComplaint={handleMapVerificationDecision}
+        reportedRange={mapReportedRange}
+        onReportedRangeChange={setMapReportedRange}
+        mapStatusFilter={mapStatusFilter}
+        onMapStatusFilterChange={setMapStatusFilter}
+        statusOptions={statusOptions}
+        onResetFilters={resetMapFilters}
+        focusComplaintId={mapFocusComplaintId}
+        onComplaintFocused={handleMapComplaintFocused}
+      />
+
+      {missingCoordinateCount > 0 && (
+        <div style={{ marginTop: "16px", padding: "12px", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px" }}>
+          <strong style={{ color: "#c2410c" }}>⚠️ {t("admin_dashboard.map_missing_coordinates", { count: missingCoordinateCount })}</strong>
+          <p style={{ margin: "4px 0 0 0", fontSize: "0.85rem", color: "#666" }}>{t("admin_dashboard.map_missing_coordinates_note")}</p>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="ad-shell">
@@ -2309,55 +2422,44 @@ const AdminDashboard = () => {
           </div>
         </div>
         <div className="ad-content">
-          <div className="ad-title-row">
-            <div><h1>{t("admin_dashboard.system_overview")}</h1><p>{admin.role} · {admin.contact}</p></div>
+          <div className="ad-overview-header-row">
+            <div className="ad-title-row">
+              <div><h1>{t("admin_dashboard.system_overview")}</h1><p>{admin.role} · {admin.contact}</p></div>
+            </div>
+            <div className="ad-stats-row">
+              {dashboardSummary.map((stat) => {
+                const isMapFilterCard = Boolean(stat.mapStatusFilter);
+                const isActive = isMapFilterCard && mapStatusFilter === stat.mapStatusFilter;
+                const className = `ad-stat-card ad-dashboard-stat tone-${stat.tone}${isActive ? " active" : ""}`;
+                const cardContent = (
+                  <>
+                    <div className="ad-stat-heading"><span className="ad-stat-label">{stat.label}</span><span className="ad-stat-ic" aria-hidden="true">{stat.icon}</span></div>
+                    <div className="ad-stat-num">{stat.value.toLocaleString()}</div>
+                  </>
+                );
+
+                return isMapFilterCard ? (
+                  <button
+                    className={`${className} ad-dashboard-stat-button`}
+                    key={stat.label}
+                    type="button"
+                    aria-controls="map-dashboard"
+                    aria-pressed={isActive}
+                    onClick={() => handleOverviewMapCardClick(stat.mapStatusFilter)}
+                  >
+                    {cardContent}
+                  </button>
+                ) : (
+                  <div className={className} key={stat.label}>
+                    {cardContent}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="ad-stats-row">
-            {dashboardSummary.map((stat) => (
-              <div className={`ad-stat-card ad-dashboard-stat tone-${stat.tone}`} key={stat.label}>
-                <div className="ad-stat-heading"><span className="ad-stat-label">{stat.label}</span><span className="ad-stat-ic" aria-hidden="true">{stat.icon}</span></div>
-                <div className="ad-stat-num">{stat.value.toLocaleString()}</div>
-              </div>
-            ))}
-          </div>
-          <section className="ad-dashboard-charts" aria-label={t("admin_dashboard.complaint_charts")}>
-            <article className="ad-dashboard-chart ad-dashboard-chart-trend">
-              <div className="ad-dashboard-chart-head">
-                <div><h3>{t("admin_dashboard.complaint_trend")}</h3><p>{t("admin_dashboard.new_resolved_over_time")}</p></div>
-                <label className="ad-chart-range">
-                  <span className="ad-visually-hidden">{t("admin_dashboard.trend_date_range")}</span>
-                  <select value={trendRange} onChange={(event) => setTrendRange(Number(event.target.value))}>
-                    <option value={7}>{t("admin_dashboard.last_7_days")}</option>
-                    <option value={30}>{t("admin_dashboard.last_30_days")}</option>
-                    <option value={90}>{t("admin_dashboard.last_90_days")}</option>
-                  </select>
-                </label>
-              </div>
-              <div className="ad-chart-canvas ad-chart-canvas-trend">
-                {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : complaints.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_data")}</div> : <Line data={dashboardCharts.trend} options={lineOptions} />}
-              </div>
-            </article>
-            <article className="ad-dashboard-chart">
-              <div className="ad-dashboard-chart-head"><div><h3>{t("admin_dashboard.complaints_by_category")}</h3><p>{t("admin_dashboard.share_of_reported")}</p></div></div>
-              <div className="ad-chart-canvas ad-chart-canvas-circle">
-                {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : dashboardCharts.category.labels.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_category_data")}</div> : <Pie data={dashboardCharts.category} options={pieOptions} />}
-              </div>
-            </article>
-            <article className="ad-dashboard-chart">
-              <div className="ad-dashboard-chart-head"><div><h3>{t("admin_dashboard.status_distribution")}</h3><p>{t("admin_dashboard.current_pipeline")}</p></div></div>
-              <div className="ad-chart-canvas ad-chart-canvas-circle">
-                {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : dashboardCharts.status.labels.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_status_data")}</div> : <Doughnut data={dashboardCharts.status} options={doughnutOptions} />}
-              </div>
-            </article>
-            <article className="ad-dashboard-chart">
-              <div className="ad-dashboard-chart-head"><div><h3>{t("admin_dashboard.complaints_by_priority")}</h3><p>{t("admin_dashboard.distribution_across_levels")}</p></div></div>
-              <div className="ad-chart-canvas ad-chart-canvas-column">
-                {complaintsLoading ? <div className="ad-chart-empty">{t("admin_dashboard.loading_data")}</div> : complaints.length === 0 ? <div className="ad-chart-empty">{t("admin_dashboard.no_priority_data")}</div> : <Bar data={dashboardCharts.priority} options={barOptions} />}
-              </div>
-            </article>
-          </section>
-          <VisitorsOverview />
           {userMessage.text && <div className={`ad-message-banner ${userMessage.type}`}>{userMessage.text}</div>}
+          {mapDashboard}
+          {dashboardChartsSection}
 
           {/* ================= STAFF & VERIFIER MANAGEMENT ================= */}
           <div className="ad-panel ad-form-panel" id="user-mgmt">
@@ -2653,56 +2755,7 @@ const AdminDashboard = () => {
             )}
           </div>
 
-          {/* ================= MAP DASHBOARD (BOTTOM OF PAGE) ================= */}
-          <div className="ad-panel ad-form-panel" id="map-dashboard">
-            <div className="ad-panel-head ad-map-panel-head">
-              <h3>🗺️ {t("admin_dashboard.map_dashboard_complaint_locations")}</h3>
-              <div className="ad-map-pin-instruction">
-                💡 {t("admin_dashboard.map_click_pin_legend")}
-              </div>
-              <span className="ad-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredMapComplaints.length })}</span>
-            </div>
-
-            {boundaryError && (
-              <div className="ad-assignment-error" role="alert">
-                {t("admin_dashboard.map_boundary_load_error")}
-              </div>
-            )}
-            <AdminComplaintsMap
-              complaints={filteredMapComplaints}
-              center={defaultCenter}
-              boundaryGeoJson={boundaryGeoJson}
-              showEmptyFilterMessage={false}
-              detailedHomePopups
-              translate={t}
-              staffOptions={adminStaffOptions}
-              staffLoadError={usersLoadError}
-              onAssignStaff={(complaint, staffId) =>
-                handleInlineAssignment(complaint, "staff", staffId)
-              }
-              assignmentSavingKey={assignmentSavingKey}
-              staffLoading={usersLoading}
-              onGeneratePdf={handleGenerateComplaintPdf}
-              onShareMarathiPdf={handleShareMarathiComplaintPdf}
-              pdfGeneratingId={pdfGeneratingId}
-              onVerifyComplaint={handleMapVerificationDecision}
-              reportedRange={mapReportedRange}
-              onReportedRangeChange={setMapReportedRange}
-              mapStatusFilter={mapStatusFilter}
-              onMapStatusFilterChange={setMapStatusFilter}
-              statusOptions={statusOptions}
-              onResetFilters={resetMapFilters}
-              focusComplaintId={mapFocusComplaintId}
-              onComplaintFocused={handleMapComplaintFocused}
-            />
-
-            {missingCoordinateCount > 0 && (
-              <div style={{ marginTop: "16px", padding: "12px", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px" }}>
-                <strong style={{ color: "#c2410c" }}>⚠️ {t("admin_dashboard.map_missing_coordinates", { count: missingCoordinateCount })}</strong>
-                <p style={{ margin: "4px 0 0 0", fontSize: "0.85rem", color: "#666" }}>{t("admin_dashboard.map_missing_coordinates_note")}</p>
-              </div>
-            )}
-          </div>
+          <VisitorsOverview />
         </div>
       </div>
     </div>

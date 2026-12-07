@@ -3,7 +3,7 @@ const path = require("path");
 
 const boundaryPath = path.join(
   __dirname,
-  "../../frontend/public/boundaries/hinjavadi.geojson"
+  "../data/boundaries/hinjavadi.geojson"
 );
 
 let boundary;

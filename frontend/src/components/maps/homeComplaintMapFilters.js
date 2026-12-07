@@ -1,4 +1,4 @@
-import { getHomeComplaintMapPinType } from "./homeComplaintMapPinType";
+import { getHomeComplaintMapIndicatorType } from "./homeComplaintMapPinType";
 
 const parseDate = (value) => {
   if (!value) return null;
@@ -114,5 +114,5 @@ export const filterHomeComplaints = (
 ) =>
   complaints.filter((complaint) =>
     isWithinReportedRange(complaint, range, today) &&
-    (status === "all" || getHomeComplaintMapPinType(complaint) === status)
+    (status === "all" || getHomeComplaintMapIndicatorType(complaint) === status)
   );

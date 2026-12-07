@@ -74,8 +74,15 @@ const statusTone = {
 
 const INITIAL_COMPLAINT_TABLE_ROWS = 5;
 const priorityOptions = ["Critical", "Urgent", "Normal"];
-const mapStatusOptions = ["New", "Assigned", "Under Verification", "Resolved", "Rejected"];
+const mapStatusOptions = ["New", "Assigned", "Under Verification", "Verified", "Resolved", "Rejected"];
 const defaultMapCenter = { lat: 18.5913, lng: 73.7389 };
+const VERIFIER_LIFECYCLE_CATEGORIES = [
+  { key: "new", translationKey: "verifier_dashboard.status.new_complaint", color: "#2585ed", icon: "🆕", tone: "navy" },
+  { key: "assigned", translationKey: "verifier_dashboard.status.assigned", color: "#8450e8", icon: "📋", tone: "orange" },
+  { key: "awaiting_verification", translationKey: "verifier_dashboard.status.awaiting_verification", color: "#13b7ad", icon: "🔍", tone: "amber" },
+  { key: "rejected", translationKey: "verifier_dashboard.status.rejected", color: "#f05d72", icon: "🔄", tone: "red" },
+  { key: "resolved", translationKey: "verifier_dashboard.status.resolved", color: "#17b98f", icon: "✅", tone: "green" },
+];
 
 // ✅ NEW: sidebar keys that live inside the single "Complaints" dropdown
 const complaintNavKeys = [
@@ -104,6 +111,8 @@ const normalizeVerifierStatus = (status) => {
 
 const mapVerifierComplaint = (complaint) => {
   let status = normalizeVerifierStatus(complaint.status);
+  if (isComplaintReworkRequested(complaint)) status = "rejected";
+  else if (isComplaintAwaitingVerification(complaint)) status = "in_review";
   const history = Array.isArray(complaint.statusHistory) ? complaint.statusHistory : [];
   const activityLog = Array.isArray(complaint.activityLog) ? complaint.activityLog : [];
   const hasStaffOrVerifierAction = [...history, ...activityLog].some((entry) => /\b(staff|verifier)\b/i.test(String(entry.actor || "")));
@@ -170,6 +179,16 @@ const hasComplaintAssignee = (value) => {
   return normalized !== "" && !["unassigned", "not assigned", "none", "null"].includes(normalized);
 };
 
+const getVerifierChartStatus = (complaint) => {
+  if (isComplaintReworkRequested(complaint)) return "rejected";
+  if (isComplaintAwaitingVerification(complaint)) return "awaiting_verification";
+
+  const mapPinType = getComplaintMapPinType(complaint);
+  if (mapPinType === "resolved") return "resolved";
+  if (mapPinType === "assigned") return "assigned";
+  return "new";
+};
+
 const hasValidMapCoordinates = (complaint) => {
   const latitude = complaint.lat ?? complaint.coordinates?.latitude ?? complaint.coordinates?.lat;
   const longitude = complaint.lng ?? complaint.coordinates?.longitude ?? complaint.coordinates?.lng;
@@ -177,6 +196,23 @@ const hasValidMapCoordinates = (complaint) => {
     longitude !== null && longitude !== undefined && longitude !== "" &&
     Number.isFinite(Number(latitude)) && Number(latitude) >= -90 && Number(latitude) <= 90 &&
     Number.isFinite(Number(longitude)) && Number(longitude) >= -180 && Number(longitude) <= 180;
+};
+
+const matchesVerifierMapStatus = (complaint, status) => {
+  if (status === "All") return true;
+  if (status === "Under Verification") return isComplaintAwaitingVerification(complaint);
+  if (status === "Assigned") {
+    return getComplaintMapPinType(complaint) === "assigned" &&
+      !isComplaintAwaitingVerification(complaint) &&
+      !isComplaintReworkRequested(complaint);
+  }
+  if (status === "New") {
+    return complaint.status === "pending" && getComplaintMapPinType(complaint) === "open";
+  }
+  if (status === "Verified") return complaint.status === "verified";
+  if (status === "Resolved") return complaint.status === "resolved" || complaint.status === "notified";
+  if (status === "Rejected") return isComplaintReworkRequested(complaint);
+  return false;
 };
 
 const isNewVerifierComplaint = (complaint) =>
@@ -193,13 +229,30 @@ const colorForCategory = (category) => {
 const VerifierDashboard = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { t } = useTranslation(); // ✅ ADDED
+  const { t, i18n } = useTranslation();
 
-  // ✅ HELPERS for safe translation of internal status/queue strings
+  // ✅ HELPERS for safe translation of internal status strings
   const statusKeyMap = { pending: "pending_verification", in_action: "staff_work_in_progress", in_review: "physical_verification", verified: "verified", resolved: "resolved_closed", notified: "citizen_notified", rejected: "sent_back_for_action" };
-  const queueKeyMap = { "New Complaints": "new_complaints", "Staff Work in Progress": "staff_work_in_progress", "Completed Work": "completed_work", "Awaiting Staff Correction": "awaiting_staff_correction", "Re-verification": "re_verification", "Resolution Requests": "resolution_requests", "Resolved / Closed": "resolved_closed" };
   const getStatusLabel = (status) => t(`verifier_dashboard.status.${statusKeyMap[status]}`, statusLabel[status]);
-  const getQueueLabel = (queue) => t(`verifier_dashboard.queue.${queueKeyMap[queue]}`, queue);
+  const formatDetailDate = (value) => {
+    if (!value) return t("verifier_dashboard.not_recorded");
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return t("verifier_dashboard.not_recorded");
+    const dateOptions = /^\d{4}-\d{2}-\d{2}$/.test(String(value))
+      ? { dateStyle: "medium" }
+      : { dateStyle: "medium", timeStyle: "short" };
+    return new Intl.DateTimeFormat(
+      i18n.resolvedLanguage || i18n.language || "en",
+      dateOptions
+    ).format(date);
+  };
+  const getPriorityLabel = (priority) => {
+    const normalizedPriority = String(priority || "normal").trim().toLowerCase();
+    const knownPriorities = ["critical", "urgent", "normal"];
+    return knownPriorities.includes(normalizedPriority)
+      ? t(`verifier_dashboard.${normalizedPriority}`)
+      : priority || t("verifier_dashboard.normal");
+  };
 
   const storedUser = getStoredUser();
   const [verifier, setVerifier] = useState({
@@ -398,26 +451,37 @@ const VerifierDashboard = () => {
       return () => { active = false; };
   }, []);
 
+  const mappableItems = useMemo(() => items.filter(hasValidMapCoordinates), [items]);
+  const countForMapStatus = (status) =>
+    mappableItems.filter((complaint) => matchesVerifierMapStatus(complaint, status)).length;
   const previousStats = [
-    { label: t('verifier_dashboard.total_complaints'), value: items.length, icon: "📊", tone: "navy" },
-    { label: t('verifier_dashboard.pending_verification'), value: items.filter((c) => c.status === "pending").length, icon: "⏳", tone: "amber" },
-    { label: t('verifier_dashboard.verified'), value: items.filter((c) => c.status === "verified").length, icon: "✅", tone: "green" },
-    { label: t('verifier_dashboard.rejected'), value: items.filter((c) => c.status === "rejected").length, icon: "⛔", tone: "red" },
-    { label: t('verifier_dashboard.resolved'), value: items.filter((c) => c.status === "resolved" || c.status === "notified").length, icon: "📂", tone: "green" },
+    { label: t('verifier_dashboard.total_complaints'), value: mappableItems.length, icon: "📊", tone: "navy", mapStatus: "All" },
+    { label: t('verifier_dashboard.status.new_complaint'), value: countForMapStatus("New"), icon: "🆕", tone: "navy", mapStatus: "New" },
+    { label: t('verifier_dashboard.pending_verification'), value: countForMapStatus("Under Verification"), icon: "⏳", tone: "amber", mapStatus: "Under Verification" },
+    { label: t('verifier_dashboard.assigned_complaint'), value: countForMapStatus("Assigned"), icon: "📋", tone: "orange", mapStatus: "Assigned" },
+    { label: t('verifier_dashboard.rejected'), value: countForMapStatus("Rejected"), icon: "⛔", tone: "red", mapStatus: "Rejected" },
+    { label: t('verifier_dashboard.resolved'), value: countForMapStatus("Resolved"), icon: "📂", tone: "green", mapStatus: "Resolved" },
   ];
 
-  const newStats = [
-    { label: t('verifier_dashboard.under_verification'), value: items.filter((c) => c.status === "in_review").length, icon: "🔍", tone: "orange" },
-    { label: t('verifier_dashboard.completed_work_awaiting'), value: items.filter((c) => c.queue === "Completed Work").length, icon: "🛠️", tone: "navy" },
-    { label: t('verifier_dashboard.rework_correction'), value: items.filter((c) => c.queue === "Awaiting Staff Correction").length, icon: "🔄", tone: "red" },
-    { label: t('verifier_dashboard.resolution_requests'), value: items.filter((c) => c.queue === "Resolution Requests").length, icon: "📌", tone: "amber" },
-    { label: t('verifier_dashboard.reverification_queue'), value: items.filter((c) => c.queue === "Re-verification").length, icon: "🔁", tone: "red" },
-    { label: t('verifier_dashboard.staff_work_in_progress'), value: items.filter((c) => c.queue === "Staff Work in Progress").length, icon: "🚧", tone: "orange" },
-  ];
+  const lifecycleStatusCounts = useMemo(() => {
+    const counts = new Map(VERIFIER_LIFECYCLE_CATEGORIES.map(({ key }) => [key, 0]));
+    items.forEach((complaint) => {
+      const key = getVerifierChartStatus(complaint);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    return counts;
+  }, [items]);
+
+  const lifecycleCategoryDefinitions = useMemo(
+    () => VERIFIER_LIFECYCLE_CATEGORIES.map((category) => ({
+      ...category,
+      label: t(category.translationKey),
+    })),
+    [t]
+  );
 
   const verifierCharts = useMemo(() => {
     const categoryCounts = new Map();
-    const statusCounts = new Map();
     const trendDays = Array.from({ length: trendRange }, (_, index) => {
       const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - (trendRange - index - 1)); return date;
     });
@@ -435,9 +499,7 @@ const VerifierDashboard = () => {
 
     items.forEach((complaint) => {
       const category = String(complaint.category || "Uncategorized");
-      const status = String(statusLabel[complaint.status] || complaint.status || "Unknown");
       categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1);
-      statusCounts.set(status, (statusCounts.get(status) || 0) + 1);
       addToTrend(complaint.createdAt || complaint.date, "total");
       const statusHistory = Array.isArray(complaint.statusHistory) ? complaint.statusHistory : [];
       const verificationEvents = statusHistory.filter((entry) => {
@@ -449,9 +511,7 @@ const VerifierDashboard = () => {
     });
 
     const categories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1]);
-    const statuses = [...statusCounts.entries()].sort((a, b) => b[1] - a[1]);
     const formatDate = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    const englishQueueLabels = ["New Complaints", "Staff Work in Progress", "Completed Work", "Re-verification", "Resolution Requests"];
 
     return {
       trendHasData: [...trendCounts.values()].some((counts) => counts.total > 0 || counts.verified > 0),
@@ -467,29 +527,23 @@ const VerifierDashboard = () => {
         datasets: [{ data: categories.map(([, count]) => count), backgroundColor: categories.map(([label]) => colorForCategory(label)), borderColor: "#ffffff", borderWidth: 3 }],
       },
       status: {
-        labels: statuses.map(([label]) => label),
+        labels: lifecycleCategoryDefinitions.map(({ label }) => label),
         datasets: [{
-          data: statuses.map(([, count]) => count),
-          backgroundColor: statuses.map(([label]) => {
-            const colors = { "Pending Verification": "#8450e8", "Staff Work in Progress": "#2585ed", "Physical Verification": "#13b7ad", Verified: "#17b98f", "Sent Back for Action": "#f05d72", "Resolved / Closed": "#f2a838", "Citizen Notified": "#f2a838" };
-            return colors[label] || "#8ca0b8";
-          }),
+          data: lifecycleCategoryDefinitions.map(({ key }) => lifecycleStatusCounts.get(key) || 0),
+          backgroundColor: lifecycleCategoryDefinitions.map(({ color }) => color),
           borderColor: "#ffffff", borderWidth: 3,
         }],
       },
       queue: {
-        labels: englishQueueLabels.map(q => getQueueLabel(q)),
+        labels: lifecycleCategoryDefinitions.map(({ label }) => label),
         datasets: [{
           label: "Complaints",
-          data: englishQueueLabels.map((label) => {
-            if (label === "New Complaints") return items.filter(isNewVerifierComplaint).length;
-            return items.filter((complaint) => complaint.queue === label).length;
-          }),
-          backgroundColor: ["#2585ed", "#8450e8", "#13b7ad", "#f2a838", "#f05d72"], borderRadius: 6, maxBarThickness: 44,
+          data: lifecycleCategoryDefinitions.map(({ key }) => lifecycleStatusCounts.get(key) || 0),
+          backgroundColor: lifecycleCategoryDefinitions.map(({ color }) => color), borderRadius: 6, maxBarThickness: 44,
         }],
       },
     };
-  }, [items, trendRange, t]);
+  }, [items, trendRange, t, lifecycleCategoryDefinitions, lifecycleStatusCounts]);
 
   const categories = [...new Set(items.map((complaint) => complaint.category).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right));
@@ -509,34 +563,24 @@ const VerifierDashboard = () => {
   const visibleItems = showAllComplaints
     ? filteredItems
     : filteredItems.slice(0, INITIAL_COMPLAINT_TABLE_ROWS);
-  const filteredMapComplaints = useMemo(() => items
-    .filter(hasValidMapCoordinates)
-    .filter((complaint) => {
-      if (mapStatusFilter === "All") return true;
-      if (mapStatusFilter === "Under Verification") return isComplaintAwaitingVerification(complaint);
-      if (mapStatusFilter === "Assigned") {
-        return getComplaintMapPinType(complaint) === "assigned" &&
-          !isComplaintAwaitingVerification(complaint) &&
-          !isComplaintReworkRequested(complaint);
-      }
-      if (mapStatusFilter === "New") {
-        return complaint.status === "pending" && getComplaintMapPinType(complaint) === "open";
-      }
-      if (mapStatusFilter === "Resolved") return getComplaintMapPinType(complaint) === "resolved";
-      if (mapStatusFilter === "Rejected") return isComplaintReworkRequested(complaint);
-      return false;
-    })
+  const filteredMapComplaints = useMemo(() => mappableItems
+    .filter((complaint) => matchesVerifierMapStatus(complaint, mapStatusFilter))
     .filter((complaint) => isWithinReportedRange(complaint, mapReportedRange))
     .map((complaint) => ({
       ...complaint,
       lat: Number(complaint.lat ?? complaint.coordinates?.latitude ?? complaint.coordinates?.lat),
       lng: Number(complaint.lng ?? complaint.coordinates?.longitude ?? complaint.coordinates?.lng),
       ...(complaint.status === "notified" ? { status: "closed" } : {}),
-    })), [items, mapReportedRange, mapStatusFilter]);
+    })), [mappableItems, mapReportedRange, mapStatusFilter]);
   const missingCoordinateCount = items.filter((complaint) => !hasValidMapCoordinates(complaint)).length;
   const resetMapFilters = () => {
     setMapStatusFilter("All");
     setMapReportedRange("all");
+  };
+  const handleOverviewCardClick = (status) => {
+    setMapStatusFilter(status);
+    setMapReportedRange("all");
+    document.getElementById("map-dashboard")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   
   const getAssignedStaffId = (complaint) => complaint.assignedStaffId || staffOptions.find((staff) => staff.name === complaint.assignedStaff)?._id || "";
@@ -867,16 +911,13 @@ const VerifierDashboard = () => {
             </div>
           </div>
 
-          <div className="vd-content">
+          <div className="vd-content vd-complaint-detail-page">
             {actionMessage && <div className="vd-error-message" role="alert">{actionMessage}</div>}
             <div className="vd-panel vd-form-panel">
               <div className="vd-panel-head"><h3>{t('verifier_dashboard.complaint_details')}</h3><span className="vd-panel-link">{selected.complaintNumber}</span></div>
               <div className="vd-detail-grid">
-                <div className="vd-detail-item"><span>{t('verifier_dashboard.complaint_number')}</span><b>{selected.complaintNumber}</b></div>
-                <div className="vd-detail-item"><span>{t('verifier_dashboard.category')}</span><b>{selected.category}</b></div>
-                <div className="vd-detail-item"><span>{t('verifier_dashboard.citizen')}</span><b>{selected.citizenName}</b></div>
-                <div className="vd-detail-item"><span>{t('verifier_dashboard.citizen_contact')}</span><b>{selected.citizenContact}</b></div>
-                <div className="vd-detail-item vd-detail-wide"><span>{t('verifier_dashboard.description')}</span><b>{selected.description}</b></div>
+                <div className="vd-detail-item"><span>{t('verifier_dashboard.category')}</span><b>{selected.category || t('verifier_dashboard.not_provided')}</b></div>
+                <div className="vd-detail-item vd-detail-wide"><span>{t('verifier_dashboard.description')}</span><b>{selected.description || t('verifier_dashboard.not_provided')}</b></div>
               </div>
             </div>
 
@@ -884,7 +925,7 @@ const VerifierDashboard = () => {
               <div className="vd-panel-head"><h3>{t('verifier_dashboard.citizen_assignment_work')}</h3></div>
               <div className="vd-detail-table-grid">
                 <div className="vd-detail-table-row">
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.citizen')}</span><span className="vd-detail-value">{selected.citizenName}</span></div>
+                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.citizen')}</span><span className="vd-detail-value">{selected.citizenName || t('verifier_dashboard.not_available')}</span></div>
                   <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.citizen_contact')}</span><span className="vd-detail-value">{selected.citizenContact || t('verifier_dashboard.not_available')}</span></div>
                   <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.citizen_email')}</span><span className="vd-detail-value">{selected.citizenEmail || t('verifier_dashboard.not_available')}</span></div>
                   <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.department')}</span><span className="vd-detail-value">{selected.department || t('verifier_dashboard.not_assigned')}</span></div>
@@ -892,17 +933,14 @@ const VerifierDashboard = () => {
                 </div>
                 <div className="vd-detail-table-row">
                   <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.assigned_verifier')}</span><span className="vd-detail-value">{selected.assignedVerifier || verifier.name}</span></div>
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.priority')}</span><span className="vd-detail-value">{selected.priority || "Normal"}</span></div>
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.submitted')}</span><span className="vd-detail-value">{selected.createdAt ? new Date(selected.createdAt).toLocaleString() : selected.date ? new Date(selected.date).toLocaleString() : t('verifier_dashboard.not_recorded')}</span></div>
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.last_updated')}</span><span className="vd-detail-value">{selected.updatedAt ? new Date(selected.updatedAt).toLocaleString() : t('verifier_dashboard.not_recorded')}</span></div>
+                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.priority')}</span><span className="vd-detail-value">{getPriorityLabel(selected.priority)}</span></div>
+                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.submitted')}</span><span className="vd-detail-value">{formatDetailDate(selected.createdAt || selected.date)}</span></div>
+                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.last_updated')}</span><span className="vd-detail-value">{formatDetailDate(selected.updatedAt)}</span></div>
                   <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.landmark')}</span><span className="vd-detail-value">{selected.landmark || t('verifier_dashboard.not_provided')}</span></div>
                 </div>
                 <div className="vd-detail-table-row">
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.inspection_date')}</span><span className="vd-detail-value">{selected.inspection?.inspectionDate || selected.inspectionDate || t('verifier_dashboard.not_recorded')}</span></div>
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.work_completion_date')}</span><span className="vd-detail-value">{selected.inspection?.completionDate || selected.completionDate || t('verifier_dashboard.not_recorded')}</span></div>
-                </div>
-                <div className="vd-detail-table-row vd-full-width">
-                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.reported_description')}</span><span className="vd-detail-value vd-description">{selected.description}</span></div>
+                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.inspection_date')}</span><span className="vd-detail-value">{formatDetailDate(selected.inspection?.inspectionDate || selected.inspectionDate)}</span></div>
+                  <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.work_completion_date')}</span><span className="vd-detail-value">{formatDetailDate(selected.inspection?.completionDate || selected.completionDate)}</span></div>
                 </div>
                 <div className="vd-detail-table-row vd-full-width">
                   <div className="vd-detail-table-cell"><span className="vd-detail-label">{t('verifier_dashboard.staff_inspection_remarks')}</span><span className="vd-detail-value vd-description">{selected.inspection?.remarks || t('verifier_dashboard.no_staff_inspection_remarks')}</span></div>
@@ -927,11 +965,10 @@ const VerifierDashboard = () => {
               <div className="vd-panel-head"><h3>{t('verifier_dashboard.photos_for', { complaintNumber: selected.complaintNumber })}</h3></div>
               <div className="vd-photo-table">
                 <table>
-                  <thead><tr><th>{t('verifier_dashboard.before_repair')}</th><th>{t('verifier_dashboard.site_photo')}</th><th>{t('verifier_dashboard.after_repair')}</th></tr></thead>
+                  <thead><tr><th>{t('verifier_dashboard.before_repair')}</th><th>{t('verifier_dashboard.after_repair')}</th></tr></thead>
                   <tbody>
                     <tr>
                       <td>{selected.photos.before ? <ComplaintImage src={selected.photos.before} alt={t('verifier_dashboard.before_repair')} className="vd-photo-table-img" fallbackClassName="vd-photo-placeholder" /> : <div className="vd-photo-placeholder"><span>📷</span><span>{t('verifier_dashboard.not_available')}</span></div>}</td>
-                      <td>{selected.photos.site ? <ComplaintImage src={selected.photos.site} alt={t('verifier_dashboard.site_photo')} className="vd-photo-table-img" fallbackClassName="vd-photo-placeholder" /> : <div className="vd-photo-placeholder"><span>📷</span><span>{t('verifier_dashboard.not_available')}</span></div>}</td>
                       <td>{selected.photos.after ? <ComplaintImage src={selected.photos.after} alt={t('verifier_dashboard.after_repair')} className="vd-photo-table-img" fallbackClassName="vd-photo-placeholder" /> : <div className="vd-photo-placeholder"><span>📷</span><span>{t('verifier_dashboard.not_available')}</span></div>}</td>
                     </tr>
                   </tbody>
@@ -998,6 +1035,50 @@ const VerifierDashboard = () => {
     );
   }
 
+  const mapDashboard = (
+    <div className="vd-panel vd-map-panel" id="map-dashboard">
+      <div className="vd-panel-head">
+        <h3>🗺️ {t("admin_dashboard.map_dashboard_complaint_locations")}</h3>
+        <span className="vd-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredMapComplaints.length })}</span>
+      </div>
+      {boundaryError && (
+        <div className="vd-error-message" role="alert">
+          {t("admin_dashboard.map_boundary_load_error")}
+        </div>
+      )}
+      <AdminComplaintsMap
+        complaints={filteredMapComplaints}
+        center={defaultMapCenter}
+        boundaryGeoJson={boundaryGeoJson}
+        mapClassName="vd-complaints-map"
+        showEmptyFilterMessage={false}
+        detailedHomePopups
+        translate={t}
+        staffOptions={staffOptions}
+        staffLoadError={staffLoadError}
+        onAssignStaff={handleMapAssignStaff}
+        assignmentSavingKey={assignmentSavingId}
+        staffLoading={staffOptionsLoading}
+        onGeneratePdf={handleGenerateMapComplaintPdf}
+        onShareMarathiPdf={handleShareMapComplaintPdf}
+        pdfGeneratingId={pdfGeneratingId}
+        onVerifyComplaint={handleVerificationDecision}
+        reportedRange={mapReportedRange}
+        onReportedRangeChange={setMapReportedRange}
+        mapStatusFilter={mapStatusFilter}
+        onMapStatusFilterChange={setMapStatusFilter}
+        statusOptions={mapStatusOptions}
+        onResetFilters={resetMapFilters}
+      />
+      {missingCoordinateCount > 0 && (
+        <div className="vd-map-missing-coordinates">
+          <strong>⚠️ {t("admin_dashboard.map_missing_coordinates", { count: missingCoordinateCount })}</strong>
+          <p>{t("admin_dashboard.map_missing_coordinates_note")}</p>
+        </div>
+      )}
+    </div>
+  );
+
   // ✅ MAIN DASHBOARD VIEW
   return (
     <div className={`vd-shell ${mobileSidebarOpen ? "vd-mobile-nav-open" : ""}`}>
@@ -1032,8 +1113,18 @@ const VerifierDashboard = () => {
           </div>
 
           <div className="vd-stats-row vd-primary-stats">
-            {previousStats.map((stat, i) => (
-              <div className={`vd-stat-card tone-${stat.tone}`} key={i}><div className="vd-stat-ic">{stat.icon}</div><div className="vd-stat-num">{stat.value}</div><div className="vd-stat-label">{stat.label}</div></div>
+            {previousStats.map((stat) => (
+              <button
+                className={`vd-stat-card vd-stat-card-button tone-${stat.tone}`}
+                type="button"
+                key={stat.mapStatus}
+                aria-pressed={mapStatusFilter === stat.mapStatus}
+                onClick={() => handleOverviewCardClick(stat.mapStatus)}
+              >
+                <div className="vd-stat-ic">{stat.icon}</div>
+                <div className="vd-stat-num">{stat.value}</div>
+                <div className="vd-stat-label">{stat.label}</div>
+              </button>
             ))}
           </div>
 
@@ -1065,7 +1156,7 @@ const VerifierDashboard = () => {
             <article className="vd-dashboard-chart">
               <div className="vd-dashboard-chart-head"><div><h3>{t('verifier_dashboard.complaint_status')}</h3><p>{t('verifier_dashboard.current_verification_pipeline')}</p></div></div>
               <div className="vd-chart-canvas vd-chart-canvas-circle vd-chart-doughnut">
-                {verifierCharts.status.labels.length === 0 ? <div className="vd-chart-empty">{t('verifier_dashboard.no_status_data')}</div> : (<>
+                {items.length === 0 ? <div className="vd-chart-empty">{t('verifier_dashboard.no_status_data')}</div> : (<>
                   <Doughnut data={verifierCharts.status} options={{ ...verifierChartBaseOptions, cutout: "68%", plugins: { ...verifierChartBaseOptions.plugins, legend: { position: "bottom", labels: verifierChartBaseOptions.plugins.legend.labels } } }} />
                   <div className="vd-chart-center" aria-hidden="true"><span>{t('verifier_dashboard.total')}</span><strong>{items.length}</strong></div>
                 </>)}
@@ -1079,11 +1170,7 @@ const VerifierDashboard = () => {
             </article>
           </section>
 
-          <div className="vd-stats-row vd-queue-stats">
-            {newStats.map((stat, i) => (
-              <div className={`vd-stat-card tone-${stat.tone}`} key={i}><div className="vd-stat-ic">{stat.icon}</div><div className="vd-stat-num">{stat.value}</div><div className="vd-stat-label">{stat.label}</div></div>
-            ))}
-          </div>
+          {mapDashboard}
 
           <div className="vd-panel" id="queue-panel">
             <div className="vd-panel-head">
@@ -1193,48 +1280,6 @@ const VerifierDashboard = () => {
                     ? t("admin_dashboard.complaints_view_less", "View Less")
                     : t("admin_dashboard.complaints_view_more", "View More")}
                 </button>
-              </div>
-            )}
-          </div>
-
-          <div className="vd-panel vd-map-panel" id="map-dashboard">
-            <div className="vd-panel-head">
-              <h3>🗺️ {t("admin_dashboard.map_dashboard_complaint_locations")}</h3>
-              <span className="vd-panel-link">{t("admin_dashboard.complaints_on_map", { count: filteredMapComplaints.length })}</span>
-            </div>
-            {boundaryError && (
-              <div className="vd-error-message" role="alert">
-                {t("admin_dashboard.map_boundary_load_error")}
-              </div>
-            )}
-            <AdminComplaintsMap
-              complaints={filteredMapComplaints}
-              center={defaultMapCenter}
-              boundaryGeoJson={boundaryGeoJson}
-              mapClassName="vd-complaints-map"
-              showEmptyFilterMessage={false}
-              detailedHomePopups
-              translate={t}
-              staffOptions={staffOptions}
-              staffLoadError={staffLoadError}
-              onAssignStaff={handleMapAssignStaff}
-              assignmentSavingKey={assignmentSavingId}
-              staffLoading={staffOptionsLoading}
-              onGeneratePdf={handleGenerateMapComplaintPdf}
-              onShareMarathiPdf={handleShareMapComplaintPdf}
-              pdfGeneratingId={pdfGeneratingId}
-              onVerifyComplaint={handleVerificationDecision}
-              reportedRange={mapReportedRange}
-              onReportedRangeChange={setMapReportedRange}
-              mapStatusFilter={mapStatusFilter}
-              onMapStatusFilterChange={setMapStatusFilter}
-              statusOptions={mapStatusOptions}
-              onResetFilters={resetMapFilters}
-            />
-            {missingCoordinateCount > 0 && (
-              <div className="vd-map-missing-coordinates">
-                <strong>⚠️ {t("admin_dashboard.map_missing_coordinates", { count: missingCoordinateCount })}</strong>
-                <p>{t("admin_dashboard.map_missing_coordinates_note")}</p>
               </div>
             )}
           </div>

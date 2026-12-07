@@ -241,6 +241,8 @@
 
 .home-map-legend-pin.open { background: #e11d2e; }
 .home-map-legend-pin.assigned { background: #e0a800; }
+.home-map-legend-pin.verification { background: #7c3aed; }
+.home-map-legend-pin.rework { background: #111827; }
 .home-map-legend-pin.resolved { background: #16803c; }
 
 .home-live-complaints-map {

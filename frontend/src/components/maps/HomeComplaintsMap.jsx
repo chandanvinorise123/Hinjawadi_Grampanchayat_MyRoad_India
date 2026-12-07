@@ -4,7 +4,10 @@ import HomeLeafletComplaintsMap from "./HomeLeafletComplaintsMap";
 import "./ComplaintLocationMap.css";
 import { apiFetch } from "../../utils/apiClient";
 import { toMediaUrl } from "../../utils/dashboardApi";
-import { getHomeComplaintMapPinType } from "./homeComplaintMapPinType";
+import {
+  getHomeComplaintMapIndicatorType,
+  getHomeComplaintMapPinType,
+} from "./homeComplaintMapPinType";
 import { filterHomeComplaints } from "./homeComplaintMapFilters";
 import getHomeMapClientId from "../../utils/homeMapClientId";
 
@@ -108,19 +111,27 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
     };
   }, [clientId]);
 
+  const mapComplaints = useMemo(
+    () => complaints.filter((complaint) =>
+      ["open", "assigned", "resolved"].includes(
+        getHomeComplaintMapIndicatorType(complaint)
+      )
+    ),
+    [complaints]
+  );
   const locatedComplaints = useMemo(
-    () => complaints.filter((complaint) => {
+    () => mapComplaints.filter((complaint) => {
       if (complaint.lat === null || complaint.lng === null) return false;
       const latitude = Number(complaint.lat);
       const longitude = Number(complaint.lng);
       return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
         Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
     }),
-    [complaints]
+    [mapComplaints]
   );
   const unlocatedComplaints = useMemo(
-    () => complaints.filter((complaint) => !locatedComplaints.includes(complaint)),
-    [complaints, locatedComplaints]
+    () => mapComplaints.filter((complaint) => !locatedComplaints.includes(complaint)),
+    [mapComplaints, locatedComplaints]
   );
   const visibleComplaints = useMemo(
     () => filterHomeComplaints(locatedComplaints, reportedRange, statusFilter),
@@ -141,7 +152,7 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
 
   const pinCounts = visibleComplaints.reduce(
     (counts, complaint) => {
-      counts[getHomeComplaintMapPinType(complaint)] += 1;
+      counts[getHomeComplaintMapIndicatorType(complaint)] += 1;
       return counts;
     },
     { open: 0, assigned: 0, resolved: 0 }
@@ -235,10 +246,19 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
         clientId={clientId}
         showZoomControl={fullPage}
         showPinIndicators={!fullPage}
+        publicPinIndicatorsOnly
+        highlightVerificationRequests
+        highlightReworkRequests
         reportedRange={reportedRange}
         onReportedRangeChange={setReportedRange}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
+        statusOptions={[
+          { value: "all", label: t("home.mapAllStatuses") },
+          { value: "open", label: t("home.mapStatusNew") },
+          { value: "assigned", label: t("home.mapStatusAssigned") },
+          { value: "resolved", label: t("home.mapStatusResolved") },
+        ]}
       />
       {unlocatedComplaints.length > 0 && (
         <details className="home-map-unlocated">

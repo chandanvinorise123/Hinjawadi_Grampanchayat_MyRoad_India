@@ -18,6 +18,7 @@ import {
 import { getHomeComplaintMapPinType } from "./homeComplaintMapPinType";
 import { HomeComplaintPopup } from "./HomeGoogleComplaintsMap";
 import "leaflet/dist/leaflet.css";
+import "./ComplaintLocationMap.css";
 
 const DEFAULT_CENTER = { lat: 18.5913, lng: 73.7389 };
 
@@ -178,23 +179,36 @@ const LeafletMapControls = ({
   onResetFilters,
   isFullscreen,
   onFullscreenChange,
+  pinTypeFilter,
+  onPinTypeFilterChange,
   showPinIndicators = false,
+  publicPinIndicatorsOnly = false,
 }) => {
   const map = useMap();
   const [isViewMenuOpen, setIsViewMenuOpen] = useState(false);
   const viewMenuRef = useRef(null);
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
   const filterMenuRef = useRef(null);
+  const activePinTypeFilter = pinTypeFilter ?? statusFilter;
+  const updatePinTypeFilter = onPinTypeFilterChange || onStatusFilterChange;
   const hasActiveFilters = reportedRange !== "all" ||
     statusFilter !== "all" ||
+    (showPinIndicators && activePinTypeFilter !== "all") ||
     categoryFilter !== "all" ||
     priorityFilter !== "all";
   const pinIndicators = [
     { type: "all", status: "all", label: "admin_dashboard.map_pin_all" },
-    { type: "open", status: "open", label: "home.mapStatusNew" },
-    { type: "assigned", status: "assigned", label: "home.mapStatusAssigned" },
-    { type: "resolved", status: "resolved", label: "home.mapStatusResolved" },
+    { type: "open", status: "open", label: "admin_dashboard.map_pin_new" },
+    { type: "assigned", status: "assigned", label: "admin_dashboard.map_pin_assigned" },
+    { type: "verification", status: "verification", label: "admin_dashboard.map_pin_verification" },
+    { type: "rework", status: "rework", label: "admin_dashboard.map_pin_rejected" },
+    { type: "resolved", status: "resolved", label: "admin_dashboard.map_pin_resolved" },
   ];
+  const visiblePinIndicators = publicPinIndicatorsOnly
+    ? pinIndicators.filter((indicator) =>
+        ["all", "open", "assigned", "resolved"].includes(indicator.status)
+      )
+    : pinIndicators;
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -355,6 +369,8 @@ const LeafletMapControls = ({
                         <option value="all">{translate("home.mapAllStatuses")}</option>
                         <option value="open">{translate("home.mapStatusNew")}</option>
                         <option value="assigned">{translate("home.mapStatusAssigned")}</option>
+                        <option value="verification">{translate("admin_dashboard.map_pin_verification")}</option>
+                        <option value="rework">{translate("admin_dashboard.map_pin_rejected")}</option>
                         <option value="resolved">{translate("home.mapStatusResolved")}</option>
                       </>
                     )}
@@ -429,16 +445,16 @@ const LeafletMapControls = ({
             role="group"
             aria-label={translate("home.mapStatus")}
           >
-            {pinIndicators.map((indicator) => (
+            {visiblePinIndicators.map((indicator) => (
               <button
                 type="button"
-                className={`admin-map-pin-indicator home-map-pin-indicator ${statusFilter === indicator.status ? "is-active" : ""}`}
+                className={`admin-map-pin-indicator home-map-pin-indicator ${activePinTypeFilter === indicator.status ? "is-active" : ""}`}
                 key={indicator.type}
-                aria-pressed={statusFilter === indicator.status}
+                aria-pressed={activePinTypeFilter === indicator.status}
                 onClick={(event) => {
                   event.stopPropagation();
-                  onStatusFilterChange(
-                    statusFilter === indicator.status ? "all" : indicator.status
+                  updatePinTypeFilter?.(
+                    activePinTypeFilter === indicator.status ? "all" : indicator.status
                   );
                 }}
               >
@@ -593,6 +609,17 @@ const MapClickHandler = ({ onMapClick }) => {
   return null;
 };
 
+const MapScrollWheelMode = ({ isFullscreen, scrollPageOverMap }) => {
+  const map = useMap();
+
+  useEffect(() => {
+    if (scrollPageOverMap && !isFullscreen) map.scrollWheelZoom.disable();
+    else map.scrollWheelZoom.enable();
+  }, [isFullscreen, map, scrollPageOverMap]);
+
+  return null;
+};
+
 const HomeLeafletComplaintsMap = ({
   complaints,
   visibleComplaints,
@@ -606,6 +633,8 @@ const HomeLeafletComplaintsMap = ({
   popupExpanded = false,
   overlayWithinMap = false,
   showZoomControl = true,
+  showMiniMapZoomControl = false,
+  scrollPageOverMap = false,
   showPinIndicators = false,
   persistSelectedComplaint = true,
   selectedComplaintId = null,
@@ -626,8 +655,11 @@ const HomeLeafletComplaintsMap = ({
   onResetFilters,
   largePopup = false,
   renderPopupActions,
+  pinTypeFilter,
+  onPinTypeFilterChange,
   highlightVerificationRequests = false,
   highlightReworkRequests = false,
+  publicPinIndicatorsOnly = false,
 }) => {
   const [isSatellite, setIsSatellite] = useState(false);
   const [isHeatmap, setIsHeatmap] = useState(false);
@@ -714,9 +746,16 @@ const HomeLeafletComplaintsMap = ({
       center={[mapCenter.lat, mapCenter.lng]}
       zoom={12}
       zoomControl={false}
-      scrollWheelZoom
+      scrollWheelZoom={!scrollPageOverMap}
     >
+      <MapScrollWheelMode
+        isFullscreen={isFullscreen}
+        scrollPageOverMap={scrollPageOverMap}
+      />
       {showZoomControl && <ZoomControl position="bottomright" />}
+      {showMiniMapZoomControl && !showZoomControl && !isFullscreen && (
+        <ZoomControl position="bottomleft" />
+      )}
       {isSatellite ? (
         <>
           <TileLayer
@@ -841,7 +880,10 @@ const HomeLeafletComplaintsMap = ({
         onResetFilters={onResetFilters}
         isFullscreen={isFullscreen}
         onFullscreenChange={setIsFullscreen}
+        pinTypeFilter={pinTypeFilter}
+        onPinTypeFilterChange={onPinTypeFilterChange}
         showPinIndicators={showPinIndicators}
+        publicPinIndicatorsOnly={publicPinIndicatorsOnly}
       />
       {activeComplaint && (
         <HomeMapComplaintOverlay

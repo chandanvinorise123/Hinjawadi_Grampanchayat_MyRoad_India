@@ -1,4 +1,7 @@
-import { getComplaintMapPinType } from "./complaintMapMarker.js";
+import {
+  getComplaintMapIndicatorType,
+  getComplaintMapPinType,
+} from "./complaintMapMarker.js";
 
 export const getHomeComplaintMapPinType = (complaint = {}) => {
   const pinType = getComplaintMapPinType(complaint);
@@ -20,4 +23,12 @@ export const getHomeComplaintMapPinType = (complaint = {}) => {
   }
 
   return pinType;
+};
+
+export const getHomeComplaintMapIndicatorType = (complaint = {}) => {
+  const indicatorType = getComplaintMapIndicatorType(complaint);
+  if (indicatorType === "rework" || indicatorType === "verification") {
+    return indicatorType;
+  }
+  return getHomeComplaintMapPinType(complaint);
 };

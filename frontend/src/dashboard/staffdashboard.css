@@ -627,6 +627,34 @@
     transform 0.35s ease;
 }
 
+.sd-stat-card-button {
+  appearance: none;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sd-stat-card-button:focus-visible {
+  outline: 3px solid rgba(37, 133, 237, 0.42);
+  outline-offset: 3px;
+}
+
+.sd-stat-card-button[aria-pressed="true"] {
+  border-color: #2585ed;
+  background: #f0f7ff;
+  box-shadow: 0 0 0 2px rgba(37, 133, 237, 0.14), 0 5px 16px rgba(37, 78, 128, 0.1);
+}
+
+.sd-stat-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 8px;
+}
+
 /* Top gradient line - hidden initially */
 .sd-stat-card::before {
   content: "";
@@ -651,16 +679,17 @@
 /* Icon */
 .sd-stat-ic {
   position: relative;
-  width: 38px;
-  height: 38px;
   border-radius: 10px;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  margin-bottom: 14px;
-  font-size: 18px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  font-size: 16px;
   background: var(--surface-2);
 
   transition:
@@ -688,24 +717,33 @@
 
 /* Number */
 .sd-stat-num {
+  width: 100%;
   font-family: "JetBrains Mono", monospace;
   font-size: 26px;
   font-weight: 700;
   color: var(--navy-900);
+  text-align: center;
 
   transition: color 0.3s ease;
 }
 
 /* Label */
 .sd-stat-label {
-  width: fit-content;
+  width: auto;
+  min-width: 0;
   max-width: 100%;
   font-size: 12px;
   color: var(--ink-faint);
-  margin-top: 4px;
+  margin: 0;
   font-weight: 600;
+  line-height: 1.35;
 
   transition: color 0.3s ease;
+}
+
+.sd-stats-row .sd-stat-label::before,
+.sd-stats-row .sd-stat-label::after {
+  display: none;
 }
 
 /* Arrow - hidden initially */

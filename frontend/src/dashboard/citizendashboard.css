@@ -583,6 +583,39 @@
     transform 0.35s ease;
 }
 
+.cdp-stat-card-button {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cdp-stat-card-button:focus-visible {
+  outline: 3px solid rgba(37, 133, 237, 0.42);
+  outline-offset: 3px;
+}
+
+.cdp-stat-card-button[aria-pressed="true"] {
+  border-color: #2585ed;
+  background: #f0f7ff;
+  box-shadow: 0 0 0 2px rgba(37, 133, 237, 0.14), 0 5px 16px rgba(37, 78, 128, 0.1);
+}
+
+.cdp-stat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 8px;
+}
+
 /* 1. Gradient line at the top */
 .cdp-stat-card::before {
   content: "";
@@ -626,6 +659,14 @@
     border-radius 0.35s ease;
 }
 
+.cdp-stat-card-button .cdp-stat-ic {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  font-size: 16px;
+}
+
 .cdp-stat-card.tone-navy .cdp-stat-ic {
   background: #eaf0fb;
 }
@@ -644,10 +685,12 @@
 
 /* 3. Complaint number */
 .cdp-stat-num {
+  width: 100%;
   font-family: "JetBrains Mono", monospace;
   font-size: 26px;
   font-weight: 700;
   color: var(--navy-900);
+  text-align: center;
 
   transition: color 0.3s ease;
 }
@@ -669,6 +712,23 @@
   font-weight: 600;
 
   transition: color 0.3s ease;
+}
+
+.cdp-stats-row .cdp-stat-label {
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.cdp-stats-row .cdp-stat-label::before,
+.cdp-stats-row .cdp-stat-label::after {
+  display: none;
+}
+
+.cdp-stat-card-button[aria-pressed="true"] .cdp-stat-num {
+  color: #2585ed;
 }
 
 /* Arrow hidden until hover */

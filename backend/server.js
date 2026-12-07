@@ -36,6 +36,7 @@ const app = express();
 // =====================================================
 
 const allowedOrigins = [
+  "https://hinjawadi.myroadindia.com",
   "http://localhost:5800",
   "http://127.0.0.1:5800",
   "http://localhost:5173",

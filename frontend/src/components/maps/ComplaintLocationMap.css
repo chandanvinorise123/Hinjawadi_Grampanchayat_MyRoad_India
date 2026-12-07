@@ -1260,10 +1260,6 @@
   pointer-events: auto;
 }
 
-.has-active-complaint-overlay .admin-map-pin-indicators {
-  visibility: hidden;
-}
-
 .map-dashboard-complaint-overlay .map-dashboard-complaint-dialog {
   display: flex;
   width: min(860px, calc(100% - 16px));

@@ -8,6 +8,7 @@ import {
   Polyline,
   Popup,
   TileLayer,
+  ZoomControl,
   useMap,
 } from "react-leaflet";
 import { toMediaUrl } from "../../utils/dashboardApi";
@@ -32,6 +33,7 @@ const statusOptionTranslationKeys = {
   New: "admin_dashboard.map_pin_new",
   Assigned: "admin_dashboard.map_pin_assigned",
   "Under Verification": "admin_dashboard.map_pin_verification",
+  Verified: "verifier_dashboard.verified",
   Resolved: "admin_dashboard.map_pin_resolved",
   Rejected: "admin_dashboard.map_pin_rejected",
 };
@@ -581,6 +583,17 @@ const MapBounds = ({ complaints, center, boundaryGeoJson, isFullscreen }) => {
 
     fitMap();
   }, [boundaryGeoJson, center.lat, center.lng, coordinatesKey, isFullscreen, map]);
+
+  return null;
+};
+
+const MapScrollWheelMode = ({ isFullscreen }) => {
+  const map = useMap();
+
+  useEffect(() => {
+    if (isFullscreen) map.scrollWheelZoom.enable();
+    else map.scrollWheelZoom.disable();
+  }, [isFullscreen, map]);
 
   return null;
 };
@@ -1554,10 +1567,12 @@ const AdminComplaintsMap = ({
       zoom={12}
       zoomSnap={0.05}
       zoomControl={false}
-      scrollWheelZoom
+      scrollWheelZoom={false}
       touchZoom
     >
       <MapZoomScale onZoomChange={setZoom} />
+      <MapScrollWheelMode isFullscreen={isFullscreen} />
+      {!isFullscreen && <ZoomControl position="bottomleft" />}
       {isSatellite ? (
         <>
           <TileLayer

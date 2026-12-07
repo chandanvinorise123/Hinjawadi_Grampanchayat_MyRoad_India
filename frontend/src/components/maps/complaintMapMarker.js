@@ -18,14 +18,36 @@ export const markerGlyphForComplaint = (complaint = {}) => {
 };
 
 export const getComplaintMapPinType = (complaint = {}) => {
-  const status = String(complaint.status || "").trim().toLowerCase();
-  if (["resolved", "closed", "verified", "notified"].includes(status)) {
+  const status = String(complaint.status || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+  if (
+    [
+      "resolved",
+      "complaint resolved",
+      "closed",
+      "verified",
+      "approved",
+      "notified",
+      "citizen notified",
+    ].includes(status)
+  ) {
     return "resolved";
   }
   if (
     complaint.assignedStaff ||
     complaint.assignedStaffId ||
-    ["assigned", "assigned to staff/officer", "under action", "in progress", "action initiated"].includes(status)
+    [
+      "assigned",
+      "assigned to staff/officer",
+      "under action",
+      "in action",
+      "in progress",
+      "staff work in progress",
+      "action initiated",
+    ].includes(status)
   ) {
     return "assigned";
   }
@@ -97,6 +119,12 @@ export const isComplaintReworkRequested = (complaint = {}) => {
     "rework requested",
     "returned for rework",
   ].includes(status);
+};
+
+export const getComplaintMapIndicatorType = (complaint = {}) => {
+  if (isComplaintReworkRequested(complaint)) return "rework";
+  if (isComplaintAwaitingVerification(complaint)) return "verification";
+  return getComplaintMapPinType(complaint);
 };
 
 export const getComplaintRejectionActor = (complaint = {}) => {
