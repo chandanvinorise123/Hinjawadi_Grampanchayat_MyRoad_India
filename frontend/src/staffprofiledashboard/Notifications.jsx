@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import "./Notifications.css";
 import StaffComplaintDetails from "./StaffComplaintDetails";
@@ -18,6 +18,7 @@ const Notifications = ({
   );
   const [actionError, setActionError] = useState("");
   const [markingReadId, setMarkingReadId] = useState(null);
+  const [locallyReadIds, setLocallyReadIds] = useState(() => new Set());
 
   const modalRef = useRef(null);
 
@@ -236,11 +237,87 @@ const Notifications = ({
       : t("notifications.noMessage");
   };
 
+  // Handle an incoming notification selection once.
+  useEffect(() => {
+    if (initialSelectedNotification) {
+      setSelectedNotif(initialSelectedNotification);
+      onInitialSelectionHandled?.();
+    }
+  }, [initialSelectedNotification, onInitialSelectionHandled]);
+
+  const normalizedNotifications = useMemo(
+    () => notifications.map((notification) => ({
+      ...notification,
+      isRead: Boolean(notification.isRead) ||
+        locallyReadIds.has(String(notification.id)),
+    })),
+    [locallyReadIds, notifications]
+  );
+
+  // 1. Overview statistics.
+  const stats = useMemo(
+    () => ({
+      total: notifications.length,
+      unread: normalizedNotifications.filter((notification) => !notification.isRead)
+        .length,
+      critical: notifications.filter(
+        (notification) => notification.type === "Critical Priority"
+      ).length,
+      pending: notifications.filter(
+        (notification) => notification.type === "Pending Reminder"
+      ).length,
+    }),
+    [normalizedNotifications, notifications]
+  );
+
+  // 2. Filter and sort notifications by date.
+  const filteredNotifications = useMemo(() => {
+    return [...normalizedNotifications]
+      .sort((first, second) => {
+        const firstTime = new Date(first.time || 0).getTime();
+        const secondTime = new Date(second.time || 0).getTime();
+
+        return (
+          (Number.isFinite(secondTime) ? secondTime : 0) -
+          (Number.isFinite(firstTime) ? firstTime : 0)
+        );
+      });
+  }, [normalizedNotifications]);
+
+  const closeNotification = useCallback(async () => {
+    if (!selectedNotif || markingReadId !== null) return;
+    if (selectedNotif.isRead) {
+      setSelectedNotif(null);
+      return;
+    }
+
+    setActionError("");
+    setMarkingReadId(selectedNotif.id);
+
+    try {
+      if (!onMarkAsRead) {
+        throw new Error(t("notifications.markReadError"));
+      }
+      await onMarkAsRead(selectedNotif.id);
+      setLocallyReadIds((current) =>
+        new Set([...current, String(selectedNotif.id)])
+      );
+      setSelectedNotif(null);
+    } catch (error) {
+      setActionError(
+        error?.message || t("notifications.markReadError")
+      );
+    } finally {
+      setMarkingReadId(null);
+    }
+  }, [markingReadId, onMarkAsRead, selectedNotif, t]);
+
   // Close modal using Escape and prevent background scrolling.
   useEffect(() => {
     const handleEscape = (event) => {
       if (event.key === "Escape") {
-        setSelectedNotif(null);
+        event.preventDefault();
+        void closeNotification();
       }
     };
 
@@ -253,15 +330,12 @@ const Notifications = ({
       document.removeEventListener("keydown", handleEscape);
       document.body.style.overflow = "";
     };
-  }, [selectedNotif]);
+  }, [closeNotification, selectedNotif]);
 
-  // Handle an incoming notification selection once.
-  useEffect(() => {
-    if (initialSelectedNotification) {
-      setSelectedNotif(initialSelectedNotification);
-      onInitialSelectionHandled?.();
-    }
-  }, [initialSelectedNotification, onInitialSelectionHandled]);
+  const openNotification = (notification) => {
+    setActionError("");
+    setSelectedNotif(notification);
+  };
 
   // Close modal when clicking outside.
   const handleBackdropClick = (event) => {
@@ -269,53 +343,7 @@ const Notifications = ({
       modalRef.current &&
       !modalRef.current.contains(event.target)
     ) {
-      setSelectedNotif(null);
-    }
-  };
-
-  // 1. Overview statistics.
-  const stats = useMemo(
-    () => ({
-      total: notifications.length,
-      unread: notifications.filter((notification) => !notification.isRead)
-        .length,
-      critical: notifications.filter(
-        (notification) => notification.type === "Critical Priority"
-      ).length,
-      pending: notifications.filter(
-        (notification) => notification.type === "Pending Reminder"
-      ).length,
-    }),
-    [notifications]
-  );
-
-  // 2. Filter and sort notifications by date.
-  const filteredNotifications = useMemo(() => {
-    return notifications
-      .sort((first, second) => {
-        const firstTime = new Date(first.time || 0).getTime();
-        const secondTime = new Date(second.time || 0).getTime();
-
-        return (
-          (Number.isFinite(secondTime) ? secondTime : 0) -
-          (Number.isFinite(firstTime) ? firstTime : 0)
-        );
-      });
-  }, [notifications]);
-
-  const handleMarkRead = async (id) => {
-    setActionError("");
-    setMarkingReadId(id);
-
-    try {
-      await onMarkAsRead?.(id);
-      setSelectedNotif(null);
-    } catch (error) {
-      setActionError(
-        error?.message || t("notifications.markReadError")
-      );
-    } finally {
-      setMarkingReadId(null);
+      void closeNotification();
     }
   };
 
@@ -328,7 +356,7 @@ const Notifications = ({
       {/* Header */}
       <div className="nt-header">
         <button className="nt-back-btn" onClick={onBack}>
-          ← {t("notifications.backToDashboard")}
+          {t("notifications.backToDashboard")}
         </button>
 
         <h2>🔔 {t("notifications.title")}</h2>
@@ -428,7 +456,7 @@ const Notifications = ({
                         className={`nt-row ${
                           !notif.isRead ? "nt-unread" : ""
                         }`}
-                        onClick={() => setSelectedNotif(notif)}
+                        onClick={() => openNotification(notif)}
                       >
                         <td>
                           {!notif.isRead && (
@@ -477,7 +505,7 @@ const Notifications = ({
                           <button
                             className="nt-view-details-btn"
                             type="button"
-                            onClick={() => setSelectedNotif(notif)}
+                            onClick={() => openNotification(notif)}
                           >
                             {t("notifications.viewDetails")}
                           </button>
@@ -514,7 +542,8 @@ const Notifications = ({
 
               <button
                 className="nt-modal-close-btn"
-                onClick={() => setSelectedNotif(null)}
+                onClick={() => void closeNotification()}
+                disabled={markingReadId !== null}
                 aria-label={t("notifications.closeModal")}
               >
                 ✕
@@ -530,6 +559,11 @@ const Notifications = ({
 
             {/* Modal body */}
             <div className="nt-modal-body">
+              {actionError && (
+                <p className="nt-action-error" role="alert">
+                  {actionError}
+                </p>
+              )}
               <div className="nt-detail-layout">
                 <section
                   className="nt-detail-panel"
@@ -614,24 +648,14 @@ const Notifications = ({
 
             {/* Modal footer */}
             <div className="nt-modal-footer">
-              {!selectedNotif.isRead && (
-                <button
-                  className="nt-modal-action-btn nt-modal-mark-read"
-                  disabled={markingReadId === selectedNotif.id}
-                  onClick={() => handleMarkRead(selectedNotif.id)}
-                >
-                  ✓{" "}
-                  {markingReadId === selectedNotif.id
-                    ? t("notifications.markingRead")
-                    : t("notifications.markAsRead")}
-                </button>
-              )}
-
               <button
                 className="nt-modal-action-btn nt-modal-close-footer"
-                onClick={() => setSelectedNotif(null)}
+                onClick={() => void closeNotification()}
+                disabled={markingReadId !== null}
               >
-                {t("notifications.close")}
+                {markingReadId !== null
+                  ? t("notifications.markingRead")
+                  : t("notifications.close")}
               </button>
             </div>
           </div>

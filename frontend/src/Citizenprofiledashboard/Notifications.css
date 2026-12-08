@@ -346,6 +346,22 @@
   padding: 32px;
 }
 
+.cdp-notif-read-error {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border: 1px solid #f1b8b8;
+  border-radius: 8px;
+  background: #fff1f1;
+  color: #9c2626;
+  font-size: 13px;
+}
+
+.cdp-notif-modal-close:disabled,
+.cdp-notif-modal-close-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .cdp-notif-modal-section {
   margin-bottom: 28px;
 }

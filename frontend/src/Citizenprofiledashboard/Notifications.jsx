@@ -1,7 +1,13 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next"; // ✅ ADDED
 import "./Notifications.css";
-import { fetchDashboard, getStoredUser, getUserId, toMediaUrl } from "../utils/dashboardApi";
+import {
+  fetchDashboard,
+  getStoredUser,
+  getUserId,
+  markDashboardNotificationRead,
+  toMediaUrl,
+} from "../utils/dashboardApi";
 
 // ⚠️ KEEP IN ENGLISH: Used for internal logic/status mapping
 const typeBadgeMap = {
@@ -88,6 +94,8 @@ const Notifications = ({ onBack }) => {
   const [filterType, setFilterType] = useState("All");
   const [selectedNotification, setSelectedNotification] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [markingReadId, setMarkingReadId] = useState(null);
+  const [readError, setReadError] = useState("");
 
   useEffect(() => {
     fetchDashboard("citizen", getUserId(getStoredUser()))
@@ -114,10 +122,38 @@ const Notifications = ({ onBack }) => {
     });
   }, [notifications, searchTerm, filterType]);
 
-  // Close modal on Escape key
+  const closeNotification = useCallback(async () => {
+    if (!selectedNotification || markingReadId !== null) return;
+    if (selectedNotification.isRead) {
+      setSelectedNotification(null);
+      return;
+    }
+
+    setReadError("");
+    setMarkingReadId(selectedNotification.id);
+    try {
+      await markDashboardNotificationRead(selectedNotification.id);
+      setNotifications((current) => current.map((notification) => (
+        notification.id === selectedNotification.id
+          ? { ...notification, isRead: true }
+          : notification
+      )));
+      setSelectedNotification(null);
+    } catch (error) {
+      console.error("Failed to mark citizen notification as read:", error);
+      setReadError(error?.message || t("notifications.markReadError"));
+    } finally {
+      setMarkingReadId(null);
+    }
+  }, [markingReadId, selectedNotification, t]);
+
+  // Close modal on Escape key and prevent background scrolling.
   useEffect(() => {
-    const handleEscape = (e) => {
-      if (e.key === "Escape") setSelectedNotification(null);
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        void closeNotification();
+      }
     };
     if (selectedNotification) {
       document.addEventListener("keydown", handleEscape);
@@ -127,9 +163,20 @@ const Notifications = ({ onBack }) => {
       document.removeEventListener("keydown", handleEscape);
       document.body.style.overflow = "auto";
     };
-  }, [selectedNotification]);
+  }, [closeNotification, selectedNotification]);
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const openNotification = (notification) => {
+    setReadError("");
+    setSelectedNotification(notification);
+  };
+
+  const handleBackdropClick = (event) => {
+    if (event.target === event.currentTarget) {
+      void closeNotification();
+    }
+  };
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
     <div className="cdp-notif-page">
@@ -206,7 +253,7 @@ const Notifications = ({ onBack }) => {
                     <td>
                       <button 
                         className="cdp-notif-view-btn"
-                        onClick={() => setSelectedNotification(n)}
+                        onClick={() => openNotification(n)}
                       >
                         {t('notifications.view_details')}
                       </button>
@@ -221,7 +268,7 @@ const Notifications = ({ onBack }) => {
 
       {/* ✅ OVERLAY MODAL for Complete Notification Details */}
       {selectedNotification && (
-        <div className="cdp-notif-modal-overlay" onClick={() => setSelectedNotification(null)}>
+        <div className="cdp-notif-modal-overlay" onClick={handleBackdropClick}>
           <div className="cdp-notif-modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="cdp-notif-modal-header">
               <div>
@@ -234,10 +281,22 @@ const Notifications = ({ onBack }) => {
                   )}
                 </h3>
               </div>
-              <button className="cdp-notif-modal-close" onClick={() => setSelectedNotification(null)}>✕</button>
+              <button
+                className="cdp-notif-modal-close"
+                onClick={() => void closeNotification()}
+                disabled={markingReadId !== null}
+                aria-label={t("notifications.closeModal")}
+              >
+                ✕
+              </button>
             </div>
 
             <div className="cdp-notif-modal-body">
+              {readError && (
+                <p className="cdp-notif-read-error" role="alert">
+                  {readError}
+                </p>
+              )}
               {/* Full Message */}
               <div className="cdp-notif-modal-section">
                 <h4>📢 {t('notifications.modal_message_title')}</h4>
@@ -309,8 +368,14 @@ const Notifications = ({ onBack }) => {
             </div>
 
             <div className="cdp-notif-modal-footer">
-              <button className="cdp-notif-modal-close-btn" onClick={() => setSelectedNotification(null)}>
-                {t('notifications.modal_close')}
+              <button
+                className="cdp-notif-modal-close-btn"
+                onClick={() => void closeNotification()}
+                disabled={markingReadId !== null}
+              >
+                {markingReadId !== null
+                  ? t("notifications.markingRead")
+                  : t("notifications.modal_close")}
               </button>
             </div>
           </div>
