@@ -22,6 +22,8 @@ router.post("/devices", requirePushAuth, async (req, res) => {
     });
   }
 
+  const role = req.pushUser.role?.trim().toLowerCase();
+
   try {
     getMessaging();
     const device = await PushDevice.findOneAndUpdate(
@@ -29,7 +31,7 @@ router.post("/devices", requirePushAuth, async (req, res) => {
       {
         $set: {
           userId: req.pushUser._id,
-          role: req.pushUser.role,
+          role,
           lastRegisteredAt: new Date(),
         },
       },
@@ -45,7 +47,7 @@ router.post("/devices", requirePushAuth, async (req, res) => {
           {
             $set: {
               userId: req.pushUser._id,
-              role: req.pushUser.role,
+              role,
               lastRegisteredAt: new Date(),
             },
           },
