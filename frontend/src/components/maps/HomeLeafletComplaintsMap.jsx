@@ -609,13 +609,35 @@ const MapClickHandler = ({ onMapClick }) => {
   return null;
 };
 
-const MapScrollWheelMode = ({ isFullscreen, scrollPageOverMap }) => {
+const MapInteractionMode = ({
+  isFullscreen,
+  scrollPageOverMap,
+  lockZoomOutsideFullscreen,
+}) => {
   const map = useMap();
 
   useEffect(() => {
-    if (scrollPageOverMap && !isFullscreen) map.scrollWheelZoom.disable();
-    else map.scrollWheelZoom.enable();
-  }, [isFullscreen, map, scrollPageOverMap]);
+    const zoomEnabled = !lockZoomOutsideFullscreen || isFullscreen;
+
+    if ((scrollPageOverMap && !isFullscreen) || !zoomEnabled) {
+      map.scrollWheelZoom.disable();
+    } else {
+      map.scrollWheelZoom.enable();
+    }
+
+    if (lockZoomOutsideFullscreen) {
+      const zoomHandlers = [
+        map.doubleClickZoom,
+        map.touchZoom,
+        map.boxZoom,
+        map.keyboard,
+      ];
+      zoomHandlers.forEach((handler) => {
+        if (zoomEnabled) handler.enable();
+        else handler.disable();
+      });
+    }
+  }, [isFullscreen, lockZoomOutsideFullscreen, map, scrollPageOverMap]);
 
   return null;
 };
@@ -635,6 +657,7 @@ const HomeLeafletComplaintsMap = ({
   showZoomControl = true,
   showMiniMapZoomControl = false,
   scrollPageOverMap = false,
+  lockZoomOutsideFullscreen = false,
   showPinIndicators = false,
   persistSelectedComplaint = true,
   selectedComplaintId = null,
@@ -746,11 +769,12 @@ const HomeLeafletComplaintsMap = ({
       center={[mapCenter.lat, mapCenter.lng]}
       zoom={12}
       zoomControl={false}
-      scrollWheelZoom={!scrollPageOverMap}
+      scrollWheelZoom={!scrollPageOverMap && !lockZoomOutsideFullscreen}
     >
-      <MapScrollWheelMode
+      <MapInteractionMode
         isFullscreen={isFullscreen}
         scrollPageOverMap={scrollPageOverMap}
+        lockZoomOutsideFullscreen={lockZoomOutsideFullscreen}
       />
       {showZoomControl && <ZoomControl position="bottomright" />}
       {showMiniMapZoomControl && !showZoomControl && !isFullscreen && (

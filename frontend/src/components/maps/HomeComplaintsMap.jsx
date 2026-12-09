@@ -245,6 +245,7 @@ const HomeComplaintsMap = ({ t, fullPage = false }) => {
         selectedComplaintId={selectedComplaintId}
         clientId={clientId}
         showZoomControl={fullPage}
+        lockZoomOutsideFullscreen={!fullPage}
         showPinIndicators={!fullPage}
         publicPinIndicatorsOnly
         highlightVerificationRequests
